@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>ExamFlow — Online Written Examination & Digital Evaluation Platform</title>
+  <link rel="stylesheet" href="/css/styles.css"/>
+</head>
+<body>
+  <header class="topbar" style="padding:0 36px;">
+    <div class="flex items-center gap-3">
+      <img src="/assets/logo.svg" alt="ExamFlow" style="width:34px;height:34px;"/>
+      <strong style="font-size:1.2rem;">ExamFlow</strong>
+    </div>
+    <div class="flex items-center gap-2">
+      <button class="btn btn-outline btn-sm" id="landing-theme-btn" onclick="toggleTheme()">🌙 Theme</button>
+      <a href="/pages/login.html" class="btn btn-outline btn-sm">Sign In</a>
+      <a href="/pages/register.html" class="btn btn-primary btn-sm">Student Register</a>
+    </div>
+  </header>
+
+  <main class="hero">
+    <span class="badge badge-primary" style="margin-bottom:14px;">Pen-and-Paper Authenticity • Digital Grading Speed</span>
+    <h1>Written Examinations, Reimagined for Digital Evaluation</h1>
+    <p>
+      Publish PDF or image question papers, let students write answers naturally on physical paper and upload multi-page photographs,
+      and evaluate every script on an interactive digital canvas with question-wise marking and instant result publication.
+    </p>
+    <div class="flex items-center gap-3" style="justify-content:center;flex-wrap:wrap;">
+      <a href="/pages/login.html" class="btn btn-primary" style="padding:12px 26px;font-size:1rem;">Open Portal</a>
+      <a href="/pages/register.html" class="btn btn-secondary" style="padding:12px 26px;font-size:1rem;">Register as Student</a>
+    </div>
+
+    <div class="grid-3" style="margin-top:56px;text-align:left;">
+      <div class="card">
+        <div style="font-size:1.7rem;margin-bottom:8px;">📄</div>
+        <h3 class="card-title">Structured Exam Publishing</h3>
+        <p class="text-muted text-sm">Upload PDF or image question papers, define question-wise marking rubrics, enforce strict deadlines, and notify students automatically.</p>
+      </div>
+      <div class="card">
+        <div style="font-size:1.7rem;margin-bottom:8px;">📸</div>
+        <h3 class="card-title">Handwritten Multi-Page Upload</h3>
+        <p class="text-muted text-sm">Drag-and-drop or capture pages directly on mobile, preview every photograph, reorder pages cleanly, and submit with confirmation.</p>
+      </div>
+      <div class="card">
+        <div style="font-size:1.7rem;margin-bottom:8px;">✍️</div>
+        <h3 class="card-title">Digital Paper-Checking Canvas</h3>
+        <p class="text-muted text-sm">Annotate scripts non-destructively with pens, highlighters, ticks, crosses, and comments while ExamFlow calculates totals and grades automatically.</p>
+      </div>
+    </div>
+  </main>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/ui.js"></script>
+</body>
+</html>

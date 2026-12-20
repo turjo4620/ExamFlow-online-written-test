@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Teacher Dashboard — ExamFlow</title>
+  <link rel="stylesheet" href="/css/styles.css"/>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="app-sidebar"></aside>
+    <div class="main-area">
+      <header class="topbar" id="app-topbar"></header>
+      <main class="content">
+        <div class="stats-grid" id="teacher-stats"></div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Pending Evaluations</h2>
+              <a href="/pages/teacher-submissions.html" class="btn btn-outline btn-sm">View All</a>
+            </div>
+            <div id="pending-evals-wrap"><div class="spinner"></div></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">My Examinations</h2>
+              <a href="/pages/teacher-exams.html" class="btn btn-primary btn-sm">+ Manage / Create Exam</a>
+            </div>
+            <div id="teacher-exams-preview"><div class="spinner"></div></div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+  <script src="/js/api.js"></script>
+  <script src="/js/ui.js"></script>
+  <script src="/js/teacher-dashboard.js"></script>
+</body>
+</html>

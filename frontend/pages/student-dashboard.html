@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Student Dashboard — ExamFlow</title>
+  <link rel="stylesheet" href="/css/styles.css"/>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="app-sidebar"></aside>
+    <div class="main-area">
+      <header class="topbar" id="app-topbar"></header>
+      <main class="content">
+        <div class="stats-grid" id="student-stats"></div>
+
+        <div class="card mb-4">
+          <div class="card-header">
+            <h2 class="card-title">Examinations</h2>
+            <div class="tabs" style="margin:0;border:none;" id="exam-tabs">
+              <button class="tab-btn active" data-filter="active">Active</button>
+              <button class="tab-btn" data-filter="upcoming">Upcoming</button>
+              <button class="tab-btn" data-filter="completed">Completed</button>
+              <button class="tab-btn" data-filter="all">All</button>
+            </div>
+          </div>
+          <div id="exams-list"><div class="spinner"></div></div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">My Submissions</h2>
+            </div>
+            <div id="submissions-list"><div class="spinner"></div></div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Published Results</h2>
+              <a href="/pages/student-results.html" class="btn btn-outline btn-sm">View All</a>
+            </div>
+            <div id="results-preview"><div class="spinner"></div></div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+  <script src="/js/api.js"></script>
+  <script src="/js/ui.js"></script>
+  <script src="/js/student-dashboard.js"></script>
+</body>
+</html>

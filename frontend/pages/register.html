@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Student Registration — ExamFlow</title>
+  <link rel="stylesheet" href="/css/styles.css"/>
+</head>
+<body class="auth-page">
+  <div class="auth-card" style="max-width:600px;">
+    <div class="flex items-center gap-3 mb-4">
+      <img src="/assets/logo.svg" alt="ExamFlow" style="width:38px;height:38px;"/>
+      <div>
+        <h2 style="margin:0;font-size:1.35rem;">Student Registration</h2>
+        <div class="text-sm text-muted">Create your ExamFlow student examination account</div>
+      </div>
+    </div>
+
+    <form id="register-form">
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label" for="full_name">Full Name *</label>
+          <input class="form-control" id="full_name" required placeholder="Amina Chowdhury"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="student_id_number">Student ID *</label>
+          <input class="form-control" id="student_id_number" required placeholder="CSE-2026-042"/>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label" for="email">Email Address *</label>
+          <input class="form-control" type="email" id="email" required placeholder="student@university.edu"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="phone">Phone Number (optional)</label>
+          <input class="form-control" id="phone" placeholder="+880-1700-000000"/>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label" for="institution">Institution *</label>
+          <input class="form-control" id="institution" required placeholder="University / College Name"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="department">Department *</label>
+          <input class="form-control" id="department" required placeholder="Computer Science & Engineering"/>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label" for="academic_year">Academic Year *</label>
+          <input class="form-control" id="academic_year" required placeholder="2026"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="section">Section *</label>
+          <input class="form-control" id="section" required placeholder="A"/>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="password">Password (min 8 characters) *</label>
+        <input class="form-control" type="password" id="password" required minlength="8"/>
+      </div>
+      <button type="submit" class="btn btn-primary" style="width:100%;padding:11px;">Create Student Account</button>
+    </form>
+
+    <div class="text-sm text-muted mt-4" style="text-align:center;">
+      Already have an account? <a href="/pages/login.html" style="font-weight:600;">Sign in</a>
+    </div>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/ui.js"></script>
+  <script src="/js/auth.js"></script>
+</body>
+</html>

@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>My Results — ExamFlow</title>
+  <link rel="stylesheet" href="/css/styles.css"/>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="app-sidebar"></aside>
+    <div class="main-area">
+      <header class="topbar" id="app-topbar"></header>
+      <main class="content">
+        <div class="card mb-4">
+          <h2 class="card-title mb-3">Published Examination Results</h2>
+          <div id="results-table-wrap"><div class="spinner"></div></div>
+        </div>
+
+        <div id="result-detail-section" style="display:none;">
+          <div class="card mb-4" id="result-summary-card"></div>
+          <div class="grid-2 mb-4">
+            <div class="card" id="question-breakdown-card"></div>
+            <div class="card" id="teacher-feedback-card"></div>
+          </div>
+          <div class="card" id="annotated-sheets-card" style="display:none;">
+            <div class="card-header">
+              <h3 class="card-title">✍️ Evaluated Answer Sheets (with Teacher Annotations)</h3>
+              <div class="flex gap-2 items-center">
+                <button class="btn btn-outline btn-sm" id="res-prev-page">← Prev</button>
+                <span class="text-sm" id="res-page-label">Page 1 / 1</span>
+                <button class="btn btn-outline btn-sm" id="res-next-page">Next →</button>
+              </div>
+            </div>
+            <div style="background:#1e293b;padding:20px;border-radius:8px;overflow:auto;text-align:center;">
+              <div style="position:relative;display:inline-block;">
+                <img id="res-sheet-img" style="max-width:100%;display:block;" alt="Evaluated sheet"/>
+                <canvas id="res-sheet-canvas" style="position:absolute;top:0;left:0;pointer-events:none;"></canvas>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+  <script src="/js/api.js"></script>
+  <script src="/js/ui.js"></script>
+  <script src="/js/student-results.js"></script>
+</body>
+</html>

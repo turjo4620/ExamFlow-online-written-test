@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Super Admin Dashboard — ExamFlow</title>
+  <link rel="stylesheet" href="/css/styles.css"/>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="app-sidebar"></aside>
+    <div class="main-area">
+      <header class="topbar" id="app-topbar"></header>
+      <main class="content">
+        <div class="stats-grid" id="admin-stats"><div class="spinner"></div></div>
+
+        <div class="card mb-4">
+          <div class="card-header">
+            <h2 class="card-title">User, Teacher & Student Management</h2>
+            <div class="flex gap-2" style="flex-wrap:wrap;">
+              <input class="form-control" id="user-search" placeholder="Search name or email..." style="width:210px;"/>
+              <select class="form-control" id="user-role-filter" style="width:auto;">
+                <option value="">All Roles</option>
+                <option value="teacher">Teachers</option>
+                <option value="student">Students</option>
+                <option value="super_admin">Admins</option>
+              </select>
+              <button class="btn btn-primary btn-sm" id="open-create-user-btn">+ Create Teacher / User</button>
+            </div>
+          </div>
+          <div id="users-table-wrap"><div class="spinner"></div></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Recent System Activity Logs</h2>
+            <button class="btn btn-outline btn-sm" id="refresh-logs-btn">Refresh</button>
+          </div>
+          <div id="activity-logs-wrap"><div class="spinner"></div></div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Create Teacher / User Modal -->
+  <div class="modal-backdrop" id="create-user-modal">
+    <div class="modal" style="max-width:540px;">
+      <div class="modal-header">
+        <h3 class="card-title">Create Teacher or User Account</h3>
+        <button class="btn btn-outline btn-sm" onclick="document.getElementById('create-user-modal').classList.remove('open')">✕</button>
+      </div>
+      <form id="create-user-form">
+        <div class="modal-body">
+          <div class="form-row">
+            <div class="form-group"><label class="form-label">Full Name *</label><input class="form-control" id="cu-name" required/></div>
+            <div class="form-group"><label class="form-label">Role *</label>
+              <select class="form-control" id="cu-role">
+                <option value="teacher">Teacher / Examiner</option>
+                <option value="student">Student</option>
+                <option value="super_admin">Super Admin</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label class="form-label">Email *</label><input class="form-control" type="email" id="cu-email" required/></div>
+            <div class="form-group"><label class="form-label">Initial Password *</label><input class="form-control" type="password" id="cu-password" required minlength="8"/></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label class="form-label">Designation (optional)</label><input class="form-control" id="cu-designation" placeholder="Associate Professor"/></div>
+            <div class="form-group"><label class="form-label">Department</label><input class="form-control" id="cu-dept" placeholder="CSE"/></div>
+          </div>
+          <div class="form-group"><label class="form-label">Assigned Subjects (comma-separated)</label><input class="form-control" id="cu-subjects" placeholder="Algorithms, Data Structures"/></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" onclick="document.getElementById('create-user-modal').classList.remove('open')">Cancel</button>
+          <button type="submit" class="btn btn-primary">Create Account</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/ui.js"></script>
+  <script src="/js/admin-dashboard.js"></script>
+</body>
+</html>

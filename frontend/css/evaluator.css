@@ -1,0 +1,119 @@
+/* Dedicated Digital Answer-Sheet Evaluation Workspace Styles */
+.eval-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) 390px;
+  gap: 18px;
+  align-items: start;
+}
+
+.eval-viewer-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.eval-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  background: var(--surface-alt);
+  border-bottom: 1px solid var(--border);
+}
+
+.tool-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding-right: 10px;
+  border-right: 1px solid var(--border);
+}
+.tool-group:last-child { border-right: none; }
+
+.tool-btn {
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.tool-btn.active {
+  background: var(--primary);
+  color: #fff;
+  border-color: var(--primary);
+}
+.tool-btn:hover:not(.active) { background: var(--primary-soft); }
+
+.canvas-viewport {
+  background: #1e293b;
+  min-height: 620px;
+  max-height: 76vh;
+  overflow: auto;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 20px;
+  position: relative;
+}
+
+.canvas-stage {
+  position: relative;
+  display: inline-block;
+  transform-origin: top center;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+}
+
+.canvas-stage img {
+  display: block;
+  user-select: none;
+  pointer-events: none;
+}
+
+.canvas-stage canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.eval-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-height: calc(100vh - 104px);
+  overflow-y: auto;
+}
+
+.score-summary-box {
+  background: linear-gradient(135deg, var(--primary) 0%, #3730a3 100%);
+  color: #fff;
+  border-radius: var(--radius);
+  padding: 18px 20px;
+}
+
+.score-big {
+  font-size: 1.9rem;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.question-mark-row {
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  margin-bottom: 10px;
+  background: var(--surface-alt);
+}
+
+@media (max-width: 1120px) {
+  .eval-layout { grid-template-columns: 1fr; }
+  .eval-sidebar { max-height: none; }
+}

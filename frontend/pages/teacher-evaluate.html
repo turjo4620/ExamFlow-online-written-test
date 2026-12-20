@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Digital Evaluation Workspace — ExamFlow</title>
+  <link rel="stylesheet" href="/css/styles.css"/>
+  <link rel="stylesheet" href="/css/evaluator.css"/>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="app-sidebar"></aside>
+    <div class="main-area">
+      <header class="topbar" id="app-topbar"></header>
+      <main class="content" style="max-width:1600px;">
+        <div class="flex justify-between items-center mb-3" style="flex-wrap:wrap;gap:10px;">
+          <div class="flex items-center gap-3">
+            <a href="/pages/teacher-submissions.html" class="btn btn-outline btn-sm">← All Submissions</a>
+            <div>
+              <strong id="eval-exam-title">Loading...</strong>
+              <span class="text-sm text-muted" id="eval-student-meta"></span>
+            </div>
+          </div>
+          <div class="flex gap-2 items-center">
+            <span id="eval-status-badge"></span>
+            <button class="btn btn-secondary btn-sm" id="save-ann-btn">💾 Save Annotations</button>
+            <button class="btn btn-primary btn-sm" id="save-draft-btn">Save Draft</button>
+            <button class="btn btn-success btn-sm" id="publish-result-btn">Publish Result</button>
+          </div>
+        </div>
+
+        <div class="eval-layout">
+          <!-- Left: High-Res Answer Sheet Viewer & Non-Destructive Canvas -->
+          <div class="eval-viewer-card" id="viewer-container">
+            <div class="eval-toolbar">
+              <!-- Page Navigation -->
+              <div class="tool-group">
+                <button class="tool-btn" id="page-prev">← Prev</button>
+                <span class="text-sm" id="page-indicator" style="font-weight:700;padding:0 6px;">1 / 1</span>
+                <button class="tool-btn" id="page-next">Next →</button>
+              </div>
+              <!-- View Controls -->
+              <div class="tool-group">
+                <button class="tool-btn" id="zoom-out" title="Zoom Out">−</button>
+                <span class="text-sm" id="zoom-label">100%</span>
+                <button class="tool-btn" id="zoom-in" title="Zoom In">+</button>
+                <button class="tool-btn" id="zoom-fit" title="Fit to Screen">Fit</button>
+                <button class="tool-btn" id="rotate-btn" title="Rotate 90°">⟳</button>
+                <button class="tool-btn" id="fullscreen-btn" title="Fullscreen">⛶</button>
+              </div>
+              <!-- Annotation Tools -->
+              <div class="tool-group" id="draw-tools">
+                <button class="tool-btn active" data-tool="pen-red">🔴 Red Pen</button>
+                <button class="tool-btn" data-tool="pen-green">🟢 Green</button>
+                <button class="tool-btn" data-tool="pen-blue">🔵 Blue</button>
+                <button class="tool-btn" data-tool="highlighter">🟡 Highlight</button>
+                <button class="tool-btn" data-tool="check">✓ Tick</button>
+                <button class="tool-btn" data-tool="cross">✗ Cross</button>
+                <button class="tool-btn" data-tool="rect">▭ Rect</button>
+                <button class="tool-btn" data-tool="circle">◯ Circle</button>
+                <button class="tool-btn" data-tool="text">T Text</button>
+                <button class="tool-btn" data-tool="eraser">⌫ Eraser</button>
+              </div>
+              <!-- Brush Size & History -->
+              <div class="tool-group">
+                <label class="text-sm" style="display:flex;align-items:center;gap:4px;">
+                  Size <input type="range" id="brush-size" min="1" max="10" value="3" style="width:65px;"/>
+                </label>
+                <button class="tool-btn" id="undo-btn" title="Undo">↩ Undo</button>
+                <button class="tool-btn" id="redo-btn" title="Redo">↪ Redo</button>
+              </div>
+            </div>
+
+            <div class="canvas-viewport" id="canvas-viewport">
+              <div class="canvas-stage" id="canvas-stage">
+                <img id="sheet-img" alt="Handwritten answer sheet"/>
+                <canvas id="ann-canvas"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: Question-Wise Marking, Auto Total & Feedback -->
+          <div class="eval-sidebar">
+            <div class="score-summary-box">
+              <div class="text-sm" style="opacity:0.85;">Automatic Total Score</div>
+              <div class="score-big" id="live-score-total">0 / 0</div>
+              <div class="flex justify-between mt-3 text-sm" style="opacity:0.95;">
+                <span id="live-percentage">0%</span>
+                <strong id="live-grade">Grade: F</strong>
+              </div>
+            </div>
+
+            <div class="card">
+              <h3 class="card-title mb-3">Question-Wise Marking</h3>
+              <div id="question-marks-container"></div>
+            </div>
+
+            <div class="card">
+              <h3 class="card-title mb-3">Overall Feedback</h3>
+              <div class="form-group">
+                <label class="form-label">Overall Comments</label>
+                <textarea class="form-control" id="fb-overall" placeholder="Summary of student's performance..."></textarea>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Strengths</label>
+                <textarea class="form-control" id="fb-strengths" style="min-height:60px;"></textarea>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Areas for Improvement</label>
+                <textarea class="form-control" id="fb-improve" style="min-height:60px;"></textarea>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Suggestions</label>
+                <textarea class="form-control" id="fb-suggestions" style="min-height:60px;"></textarea>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Private Teacher Notes (Never shown to student)</label>
+                <textarea class="form-control" id="fb-private" style="min-height:55px;"></textarea>
+              </div>
+              <label class="flex items-center gap-2 text-sm" style="cursor:pointer;">
+                <input type="checkbox" id="show-annotated-toggle" checked/>
+                Allow student to view evaluated & annotated answer sheets
+              </label>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+  <script src="/js/api.js"></script>
+  <script src="/js/ui.js"></script>
+  <script src="/js/teacher-evaluate.js"></script>
+</body>
+</html>

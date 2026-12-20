@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Sign In — ExamFlow</title>
+  <link rel="stylesheet" href="/css/styles.css"/>
+</head>
+<body class="auth-page">
+  <div class="auth-card">
+    <div class="flex items-center gap-3 mb-4">
+      <img src="/assets/logo.svg" alt="ExamFlow" style="width:38px;height:38px;"/>
+      <div>
+        <h2 style="margin:0;font-size:1.35rem;">Sign in to ExamFlow</h2>
+        <div class="text-sm text-muted">Student, Teacher & Administrator Portal</div>
+      </div>
+    </div>
+
+    <form id="login-form">
+      <div class="form-group">
+        <label class="form-label" for="email">Email Address</label>
+        <input class="form-control" type="email" id="email" required placeholder="you@institution.edu"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="password">Password</label>
+        <input class="form-control" type="password" id="password" required placeholder="Enter your password"/>
+      </div>
+      <div class="flex justify-between items-center mb-4">
+        <a href="#" id="forgot-password-link" class="text-sm">Forgot password?</a>
+        <a href="/index.html" class="text-sm text-muted">Back to Home</a>
+      </div>
+      <button type="submit" class="btn btn-primary" style="width:100%;padding:11px;">Sign In</button>
+    </form>
+
+    <div class="text-sm text-muted mt-4" style="text-align:center;">
+      New student? <a href="/pages/register.html" style="font-weight:600;">Create a student account</a>
+    </div>
+  </div>
+
+  <!-- Password Reset Modal -->
+  <div class="modal-backdrop" id="forgot-modal">
+    <div class="modal" style="max-width:460px;">
+      <div class="modal-header">
+        <h3 class="card-title">Password Reset</h3>
+        <button class="btn btn-outline btn-sm" id="close-forgot">✕</button>
+      </div>
+      <div class="modal-body">
+        <form id="request-reset-form" class="mb-4">
+          <div class="form-group">
+            <label class="form-label">1. Enter your account email</label>
+            <input class="form-control" type="email" id="reset-email" required placeholder="account@institution.edu"/>
+          </div>
+          <button class="btn btn-secondary btn-sm" type="submit">Generate Reset Token</button>
+        </form>
+        <form id="confirm-reset-form">
+          <div class="form-group">
+            <label class="form-label">2. Reset Token</label>
+            <input class="form-control" type="text" id="reset-token" required placeholder="Paste reset token"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">New Password (min 8 chars)</label>
+            <input class="form-control" type="password" id="reset-new-password" required minlength="8"/>
+          </div>
+          <button class="btn btn-primary btn-sm" type="submit">Reset Password</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/ui.js"></script>
+  <script src="/js/auth.js"></script>
+</body>
+</html>
