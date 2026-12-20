@@ -217,6 +217,7 @@ class ExamQuestion(Base):
     )
     question_number: Mapped[int] = mapped_column(Integer, nullable=False)
     label: Mapped[str] = mapped_column(String(120), nullable=False)
+    question_text: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     max_marks: Mapped[float] = mapped_column(Float, nullable=False)
 
     exam: Mapped["Exam"] = relationship(back_populates="questions")
@@ -283,6 +284,9 @@ class AnswerImage(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     submission_id: Mapped[int] = mapped_column(
         Integer, ForeignKey("submissions.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    exam_question_id: Mapped[Optional[int]] = mapped_column(
+        Integer, ForeignKey("exam_questions.id", ondelete="SET NULL"), nullable=True, index=True
     )
     page_number: Mapped[int] = mapped_column(Integer, nullable=False)
     original_filename: Mapped[str] = mapped_column(String(255), nullable=False)

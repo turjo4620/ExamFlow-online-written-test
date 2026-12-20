@@ -221,8 +221,8 @@ def seed_database() -> None:
             (4, "Question 4: Dynamic Programming (0/1 Knapsack)", 5.0, "Write the DP recurrence and analyze time & space complexity."),
         ]
         e1_questions = []
-        for q_num, label, max_m, _ in e1_q_specs:
-            q = ExamQuestion(exam_id=exam1.id, question_number=q_num, label=label, max_marks=max_m)
+        for q_num, label, max_m, prompt_text in e1_q_specs:
+            q = ExamQuestion(exam_id=exam1.id, question_number=q_num, label=label, question_text=prompt_text, max_marks=max_m)
             db.add(q)
             e1_questions.append(q)
 
@@ -231,8 +231,8 @@ def seed_database() -> None:
             (1, "Question 1: Characteristic Polynomial", 10.0, "Find all eigenvalues and eigenvectors of A = [[4, 1], [2, 3]]."),
             (2, "Question 2: Gram-Schmidt Orthonormalization", 10.0, "Orthonormalize the basis {(1,1,0), (1,0,1)} in R^3."),
         ]
-        for q_num, label, max_m, _ in e2_q_specs:
-            db.add(ExamQuestion(exam_id=exam2.id, question_number=q_num, label=label, max_marks=max_m))
+        for q_num, label, max_m, prompt_text in e2_q_specs:
+            db.add(ExamQuestion(exam_id=exam2.id, question_number=q_num, label=label, question_text=prompt_text, max_marks=max_m))
         db.flush()
 
         # Generate real sample PDF question papers
@@ -296,6 +296,7 @@ def seed_database() -> None:
         )
         img1 = AnswerImage(
             submission_id=sub1.id,
+            exam_question_id=e1_questions[0].id,
             page_number=1,
             original_filename="page_1_q1_q2.jpg",
             stored_filename=p1_stored,
@@ -323,6 +324,7 @@ def seed_database() -> None:
         )
         img2 = AnswerImage(
             submission_id=sub1.id,
+            exam_question_id=e1_questions[2].id,
             page_number=2,
             original_filename="page_2_q3_q4.jpg",
             stored_filename=p2_stored,

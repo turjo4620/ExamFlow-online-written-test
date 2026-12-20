@@ -9,6 +9,7 @@ from app.models.models import ExamStatus
 class ExamQuestionInput(BaseModel):
     question_number: int = Field(..., ge=1)
     label: str = Field(..., min_length=1, max_length=120)
+    question_text: Optional[str] = None
     max_marks: float = Field(..., gt=0)
 
 
@@ -19,6 +20,7 @@ class ExamQuestionOut(BaseModel):
     exam_id: int
     question_number: int
     label: str
+    question_text: Optional[str] = None
     max_marks: float
 
 

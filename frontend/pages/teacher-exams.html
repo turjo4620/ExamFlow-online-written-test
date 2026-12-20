@@ -90,9 +90,14 @@
         </div>
 
         <div>
-          <div class="flex justify-between items-center mb-3">
+          <div class="flex justify-between items-center mb-3" style="flex-wrap:wrap;gap:8px;">
             <h4 style="margin:0;">2. Question-Wise Marking Scheme</h4>
-            <button class="btn btn-secondary btn-sm" id="add-q-row-btn">+ Add Question</button>
+            <div class="flex gap-2 items-center" style="flex-wrap:wrap;">
+              <button class="btn btn-primary btn-sm" id="auto-extract-btn" style="display:none;">✨ Auto-Extract from PDF</button>
+              <input class="form-control" type="number" id="quick-slot-count" min="1" max="50" value="5" style="width:68px;padding:5px 8px;" title="Number of questions"/>
+              <button class="btn btn-outline btn-sm" id="quick-slots-btn">⚡ Generate Q1–QN</button>
+              <button class="btn btn-secondary btn-sm" id="add-q-row-btn">+ Add 1</button>
+            </div>
           </div>
           <div id="q-scheme-rows"></div>
           <button class="btn btn-success btn-sm mt-3" id="save-q-scheme-btn">Save Marking Scheme</button>

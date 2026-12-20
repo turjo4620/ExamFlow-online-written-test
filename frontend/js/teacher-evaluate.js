@@ -133,7 +133,9 @@ function recalcScoreUI() {
 
 async function loadCurrentPage() {
   const imgMeta = wsData.images[currentPageIdx];
-  document.getElementById('page-indicator').textContent = `Page ${imgMeta.page_number} / ${wsData.images.length}`;
+  const linkedQ = wsData.questions.find((q) => q.id === imgMeta.exam_question_id);
+  const qPrefix = linkedQ ? `Q${linkedQ.question_number} • ` : '';
+  document.getElementById('page-indicator').textContent = `${qPrefix}Page ${imgMeta.page_number} / ${wsData.images.length}`;
   rotation = 0;
 
   let url = sheetUrlCache.get(imgMeta.id);

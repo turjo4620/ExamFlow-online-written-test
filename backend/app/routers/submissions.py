@@ -1,7 +1,7 @@
 from datetime import timedelta
-from typing import List
+from typing import List, Optional
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session, joinedload
 
@@ -218,6 +218,7 @@ def get_submission(
 async def upload_answer_images(
     submission_id: int,
     files: List[UploadFile] = File(...),
+    exam_question_id: Optional[int] = Form(None),
     student: User = Depends(require_roles(UserRole.STUDENT)),
     db: Session = Depends(get_db),
 ):
@@ -244,6 +245,7 @@ async def upload_answer_images(
             saved_paths.append(meta["file_path"])
             img_rec = AnswerImage(
                 submission_id=sub.id,
+                exam_question_id=exam_question_id,
                 page_number=next_page,
                 **meta,
             )

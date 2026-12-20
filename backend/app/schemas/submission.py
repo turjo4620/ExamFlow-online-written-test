@@ -11,6 +11,7 @@ class AnswerImageOut(BaseModel):
 
     id: int
     submission_id: int
+    exam_question_id: Optional[int] = None
     page_number: int
     original_filename: str
     content_type: str

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>Examination & Handwritten Upload — ExamFlow</title>
+  <title>Examination & Question-Wise Answer Upload — ExamFlow</title>
   <link rel="stylesheet" href="/css/styles.css"/>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 </head>
@@ -12,68 +12,49 @@
     <aside class="sidebar" id="app-sidebar"></aside>
     <div class="main-area">
       <header class="topbar" id="app-topbar"></header>
-      <main class="content">
-        <div class="mb-3"><a href="/pages/student-dashboard.html" class="btn btn-outline btn-sm">← Back to Dashboard</a></div>
+      <main class="content" style="max-width:980px;">
+        <div class="flex justify-between items-center mb-3" style="flex-wrap:wrap;gap:10px;">
+          <a href="/pages/student-dashboard.html" class="btn btn-outline btn-sm">← Back to Dashboard</a>
+          <span id="sub-status-badge"></span>
+        </div>
 
+        <!-- Exam Header & Instructions -->
         <div class="card mb-4" id="exam-header-card"><div class="spinner"></div></div>
 
-        <div class="grid-2" style="align-items:start;">
-          <!-- Question Paper Viewer -->
-          <div class="card">
-            <div class="card-header">
-              <h2 class="card-title">📄 Question Paper</h2>
+        <!-- Optional Full Question Paper PDF (Collapsible) -->
+        <div class="card mb-4" id="full-paper-card" style="display:none;">
+          <div class="card-header" style="margin-bottom:0;">
+            <h3 class="card-title">📄 Full Question Paper Attachment</h3>
+            <div class="flex gap-2 items-center">
               <div class="flex gap-2" id="pdf-controls" style="display:none;">
                 <button class="btn btn-outline btn-sm" id="pdf-prev">Prev</button>
                 <span class="text-sm" id="pdf-page-info" style="align-self:center;">1 / 1</span>
                 <button class="btn btn-outline btn-sm" id="pdf-next">Next</button>
               </div>
+              <button class="btn btn-secondary btn-sm" id="toggle-paper-btn">Show Question Paper</button>
             </div>
-            <div id="question-paper-viewer" class="empty-state">Loading question paper...</div>
           </div>
+          <div id="question-paper-viewer" style="display:none;margin-top:16px;"></div>
+        </div>
 
-          <!-- Handwritten Answer Sheet Upload -->
-          <div class="card">
-            <div class="card-header">
-              <h2 class="card-title">📸 Handwritten Answer Sheet</h2>
-              <span id="sub-status-badge"></span>
+        <!-- Start Exam Prompt (before student starts) -->
+        <div class="card mb-4" id="start-exam-box" style="display:none;text-align:center;padding:30px 20px;">
+          <h3 class="card-title mb-3">Ready to Begin?</h3>
+          <p class="text-muted">Solve each question on physical paper using pen, photograph your handwritten answer, and upload it directly underneath each question below.</p>
+          <button class="btn btn-primary" id="start-exam-btn">Start Examination & Enable Answer Uploads</button>
+        </div>
+
+        <!-- Serial Top-to-Bottom Question-by-Question Cards -->
+        <div id="serial-questions-container"></div>
+
+        <!-- Sticky Bottom Submission Bar -->
+        <div class="card mt-4" id="submit-bar-card" style="display:none;">
+          <div class="flex justify-between items-center" style="flex-wrap:wrap;gap:12px;">
+            <div>
+              <strong id="page-count-label">0 pages uploaded</strong>
+              <div class="text-sm text-muted">Review all uploaded pages before your final submission.</div>
             </div>
-
-            <div id="start-exam-box" style="display:none;text-align:center;padding:26px 12px;">
-              <p class="text-muted">Solve the questions on physical paper using pen, photograph each page clearly, and upload them here before the deadline.</p>
-              <button class="btn btn-primary" id="start-exam-btn">Start Examination & Enable Upload</button>
-            </div>
-
-            <div id="upload-workspace" style="display:none;">
-              <div id="upload-controls-wrap">
-                <div class="dropzone" id="dropzone">
-                  <div style="font-size:2rem;margin-bottom:6px;">📤</div>
-                  <strong>Drag & drop handwritten page photographs here</strong>
-                  <div class="text-sm text-muted mt-3">Accepts JPG, JPEG, PNG • Multiple pages supported</div>
-                  <div class="flex gap-2 mt-4" style="justify-content:center;flex-wrap:wrap;">
-                    <label class="btn btn-primary btn-sm" style="cursor:pointer;">
-                      Choose Images
-                      <input type="file" id="file-picker" accept="image/jpeg,image/png" multiple hidden/>
-                    </label>
-                    <label class="btn btn-secondary btn-sm" style="cursor:pointer;">
-                      📷 Take Photo (Mobile)
-                      <input type="file" id="camera-picker" accept="image/*" capture="environment" hidden/>
-                    </label>
-                  </div>
-                </div>
-
-                <div id="upload-progress-wrap" style="display:none;margin-top:14px;">
-                  <div class="flex justify-between text-sm mb-3"><span>Uploading pages...</span><span id="upload-pct">0%</span></div>
-                  <div class="progress-bar"><div class="progress-fill" id="upload-fill"></div></div>
-                </div>
-              </div>
-
-              <div class="flex justify-between items-center mt-4">
-                <strong id="page-count-label">0 pages uploaded</strong>
-                <button class="btn btn-success" id="open-confirm-submit-btn" style="display:none;">Review & Submit Answer Sheet</button>
-              </div>
-
-              <div class="sheet-grid" id="uploaded-sheets-grid"></div>
-            </div>
+            <button class="btn btn-success" id="open-confirm-submit-btn">Review & Submit Answer Sheet</button>
           </div>
         </div>
       </main>
@@ -82,13 +63,13 @@
 
   <!-- Final Submission Confirmation Modal -->
   <div class="modal-backdrop" id="confirm-submit-modal">
-    <div class="modal" style="max-width:760px;">
+    <div class="modal" style="max-width:780px;">
       <div class="modal-header">
         <h3 class="card-title">Confirm Final Submission</h3>
         <button class="btn btn-outline btn-sm" id="close-confirm-modal">✕</button>
       </div>
       <div class="modal-body">
-        <p class="text-sm text-muted">Verify that all handwritten pages are readable and in the correct sequence. Once submitted, you cannot modify your answer sheet unless your teacher reopens it.</p>
+        <p class="text-sm text-muted">Verify that all handwritten pages are readable and attached to the right questions. Once submitted, you cannot modify your answer sheet unless your teacher reopens it.</p>
         <div class="sheet-grid" id="confirm-pages-grid"></div>
       </div>
       <div class="modal-footer">

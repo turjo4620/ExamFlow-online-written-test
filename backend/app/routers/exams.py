@@ -34,6 +34,7 @@ from app.services.file_service import (
     save_question_paper_file,
 )
 from app.services.notification_service import notify_users
+from app.services.pdf_parser_service import extract_questions_from_pdf
 from app.utils.helpers import ensure_utc, utc_now
 
 router = APIRouter(prefix="/exams", tags=["Examinations"])
@@ -158,6 +159,7 @@ def create_exam(
                     exam_id=exam.id,
                     question_number=q.question_number,
                     label=q.label.strip(),
+                    question_text=q.question_text.strip() if q.question_text else None,
                     max_marks=q.max_marks,
                 )
             )
@@ -377,6 +379,7 @@ def replace_exam_questions(
         if q.question_number in existing_by_num:
             q_obj = existing_by_num[q.question_number]
             q_obj.label = q.label.strip()
+            q_obj.question_text = q.question_text.strip() if q.question_text else None
             q_obj.max_marks = q.max_marks
         else:
             db.add(
@@ -384,6 +387,7 @@ def replace_exam_questions(
                     exam_id=exam.id,
                     question_number=q.question_number,
                     label=q.label.strip(),
+                    question_text=q.question_text.strip() if q.question_text else None,
                     max_marks=q.max_marks,
                 )
             )
@@ -487,6 +491,60 @@ def download_question_paper_file(
         media_type=exam.question_paper.content_type,
         filename=exam.question_paper.original_filename,
     )
+
+
+
+
+@router.post("/{exam_id}/question-paper/extract-questions", response_model=List[ExamQuestionOut])
+def auto_extract_questions_from_paper(
+    exam_id: int,
+    current_user: User = Depends(require_roles(UserRole.TEACHER, UserRole.SUPER_ADMIN)),
+    db: Session = Depends(get_db),
+):
+    """Automatically parse numbered questions from an uploaded PDF question paper."""
+    exam = _get_exam_or_404(db, exam_id)
+    _assert_exam_owner_or_admin(exam, current_user)
+    if not exam.question_paper:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Please upload a PDF question paper first.",
+        )
+    if exam.question_paper.content_type != "application/pdf":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Auto-extraction works on text-based PDFs. For image papers, use Quick Generate Slots.",
+        )
+
+    pdf_path = get_verified_file_path(exam.question_paper.file_path)
+    extracted = extract_questions_from_pdf(pdf_path, exam.total_marks)
+    if not extracted:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Could not detect selectable numbered questions in this PDF (it may be a scanned image PDF). Use 'Quick Generate Slots' instead.",
+        )
+
+    for existing_q in list(exam.questions):
+        db.delete(existing_q)
+    db.flush()
+
+    for q in extracted:
+        db.add(
+            ExamQuestion(
+                exam_id=exam.id,
+                question_number=q["question_number"],
+                label=q["label"],
+                question_text=q["question_text"],
+                max_marks=q["max_marks"],
+            )
+        )
+    db.commit()
+    updated = (
+        db.query(ExamQuestion)
+        .filter(ExamQuestion.exam_id == exam.id)
+        .order_by(ExamQuestion.question_number)
+        .all()
+    )
+    return [ExamQuestionOut.model_validate(q) for q in updated]
 
 
 @router.delete("/{exam_id}/question-paper")

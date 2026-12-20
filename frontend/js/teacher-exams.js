@@ -18,6 +18,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('qp-remove-btn').onclick = removeQuestionPaper;
   document.getElementById('qp-preview-btn').onclick = previewQuestionPaper;
   document.getElementById('add-q-row-btn').onclick = () => addQuestionRow();
+  document.getElementById('auto-extract-btn').onclick = autoExtractFromPdf;
+  document.getElementById('quick-slots-btn').onclick = quickGenerateSlots;
   document.getElementById('save-q-scheme-btn').onclick = saveQuestionScheme;
 
   await loadExams();
@@ -150,36 +152,39 @@ function openPaperModal(examId) {
     : 'No question paper uploaded yet.';
   document.getElementById('qp-preview-btn').style.display = hasQp ? 'inline-flex' : 'none';
   document.getElementById('qp-remove-btn').style.display = hasQp ? 'inline-flex' : 'none';
+  document.getElementById('auto-extract-btn').style.display = (hasQp && activeExamForPaper.question_paper.content_type === 'application/pdf') ? 'inline-flex' : 'none';
 
   const rowsWrap = document.getElementById('q-scheme-rows');
   rowsWrap.innerHTML = '';
-  (activeExamForPaper.questions || []).forEach((q) => addQuestionRow(q.question_number, q.label, q.max_marks));
+  (activeExamForPaper.questions || []).forEach((q) => addQuestionRow(q.question_number, q.label, q.max_marks, q.question_text || ""));
   document.getElementById('paper-modal').classList.add('open');
 }
 
-function addQuestionRow(num = null, label = '', maxMarks = 5) {
+function addQuestionRow(num = null, label = '', maxMarks = 5, questionText = '') {
   const wrap = document.getElementById('q-scheme-rows');
   const nextNum = num || wrap.children.length + 1;
   const row = document.createElement('div');
-  row.className = 'flex gap-2 mb-3 items-center q-row';
+  row.className = 'mb-3 q-row';
+  row.style.cssText = 'padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--surface-alt);';
   row.innerHTML = `
-    <input class="form-control" type="number" min="1" value="${nextNum}" style="width:74px;" placeholder="#"/>
-    <input class="form-control" value="${escapeHtml(label || `Question ${nextNum}`)}" placeholder="Question label"/>
-    <input class="form-control" type="number" step="0.5" min="0.5" value="${maxMarks}" style="width:105px;" placeholder="Max"/>
-    <button type="button" class="btn btn-danger btn-sm" onclick="this.parentElement.remove()">✕</button>`;
+    <div class="flex gap-2 mb-3 items-center">
+      <input class="form-control q-num" type="number" min="1" value="${nextNum}" style="width:70px;" placeholder="#"/>
+      <input class="form-control q-label" value="${escapeHtml(label || `Question ${nextNum}`)}" placeholder="Question title (e.g. Question 1)"/>
+      <input class="form-control q-max" type="number" step="0.5" min="0.5" value="${maxMarks}" style="width:95px;" placeholder="Max"/>
+      <button type="button" class="btn btn-danger btn-sm" onclick="this.closest('.q-row').remove()">✕</button>
+    </div>
+    <textarea class="form-control q-text" style="min-height:58px;" placeholder="Write the full question prompt here (shown to students above their upload box)...">${escapeHtml(questionText)}</textarea>`;
   wrap.appendChild(row);
 }
 
 async function saveQuestionScheme() {
   const rows = [...document.querySelectorAll('#q-scheme-rows .q-row')];
-  const questions = rows.map((r) => {
-    const inputs = r.querySelectorAll('input');
-    return {
-      question_number: Number(inputs[0].value),
-      label: inputs[1].value.trim(),
-      max_marks: Number(inputs[2].value),
-    };
-  });
+  const questions = rows.map((r) => ({
+    question_number: Number(r.querySelector('.q-num').value),
+    label: r.querySelector('.q-label').value.trim(),
+    question_text: r.querySelector('.q-text').value.trim() || null,
+    max_marks: Number(r.querySelector('.q-max').value),
+  }));
   try {
     await api.put(`/exams/${activeExamForPaper.id}/questions`, { questions });
     showToast('Question-wise marking scheme saved.', 'success');
@@ -245,4 +250,37 @@ async function viewParticipants(examId) {
         </table>
       </div>`;
   } catch (err) { body.innerHTML = `<div class="empty-state">${escapeHtml(err.message)}</div>`; }
+}
+
+
+async function autoExtractFromPdf() {
+  const btn = document.getElementById('auto-extract-btn');
+  btn.disabled = true;
+  btn.textContent = 'Extracting...';
+  try {
+    const extracted = await api.post(`/exams/${activeExamForPaper.id}/question-paper/extract-questions`);
+    showToast(`Auto-extracted ${extracted.length} questions from PDF!`, 'success');
+    await loadExams();
+    openPaperModal(activeExamForPaper.id);
+  } catch (err) {
+    showToast(err.message, 'error');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '✨ Auto-Extract from PDF';
+  }
+}
+
+function quickGenerateSlots() {
+  const count = Math.max(1, Math.min(50, Number(document.getElementById('quick-slot-count').value) || 5));
+  const total = activeExamForPaper ? activeExamForPaper.total_marks : 50;
+  const perQ = Math.round((total / count) * 100) / 100;
+  const wrap = document.getElementById('q-scheme-rows');
+  wrap.innerHTML = '';
+  let running = 0;
+  for (let i = 1; i <= count; i++) {
+    const m = (i === count) ? Math.max(0.5, Math.round((total - running) * 100) / 100) : perQ;
+    running += m;
+    addQuestionRow(i, `Question ${i}`, m, `See Question ${i} in the attached question paper above.`);
+  }
+  showToast(`Generated ${count} question slots. Click "Save Marking Scheme" to apply.`, 'info');
 }
