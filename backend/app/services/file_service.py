@@ -91,6 +91,7 @@ async def save_question_paper_file(exam_id: int, file: UploadFile) -> dict:
         "file_path": rel_path,
         "content_type": content_type,
         "file_size_bytes": len(out_bytes),
+        "file_data": out_bytes,
     }
 
 
@@ -178,4 +179,5 @@ async def save_answer_sheet_image(submission_id: int, file: UploadFile) -> dict:
         "file_size_bytes": len(out_bytes),
         "width": width,
         "height": height,
+        "file_data": out_bytes,
     }

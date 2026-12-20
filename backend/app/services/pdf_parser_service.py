@@ -1,4 +1,6 @@
+from io import BytesIO
 from pathlib import Path
+from typing import Union
 import re
 from typing import Dict, List
 
@@ -20,12 +22,12 @@ _MARKS_RE = re.compile(
 _BENGALI_DIGITS = str.maketrans("০১২৩৪৫৬৭৮৯", "0123456789")
 
 
-def extract_questions_from_pdf(pdf_path: Path, exam_total_marks: float) -> List[Dict]:
+def extract_questions_from_pdf(pdf_source: Union[Path, bytes], exam_total_marks: float) -> List[Dict]:
     """
     Extract numbered questions from a text-based PDF question paper.
     Returns a list of dicts: {question_number, label, question_text, max_marks}.
     """
-    reader = PdfReader(str(pdf_path))
+    reader = PdfReader(BytesIO(pdf_source) if isinstance(pdf_source, (bytes, bytearray)) else str(pdf_source))
     full_lines: List[str] = []
     for page in reader.pages:
         text = page.extract_text() or ""

@@ -1,7 +1,7 @@
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from sqlalchemy import or_
 from sqlalchemy.orm import Session, joinedload
 
@@ -422,6 +422,7 @@ async def upload_question_paper(
         qp.file_path = meta["file_path"]
         qp.content_type = meta["content_type"]
         qp.file_size_bytes = meta["file_size_bytes"]
+        qp.file_data = meta["file_data"]
         qp.uploaded_at = utc_now()
     else:
         qp = QuestionPaper(exam_id=exam.id, **meta)
@@ -485,6 +486,12 @@ def download_question_paper_file(
     if not exam.question_paper:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No question paper uploaded.")
 
+    if exam.question_paper.file_data:
+        return Response(
+            content=exam.question_paper.file_data,
+            media_type=exam.question_paper.content_type,
+            headers={"Content-Disposition": f'inline; filename="{exam.question_paper.original_filename}"'},
+        )
     file_path = get_verified_file_path(exam.question_paper.file_path)
     return FileResponse(
         path=str(file_path),
@@ -515,8 +522,8 @@ def auto_extract_questions_from_paper(
             detail="Auto-extraction works on text-based PDFs. For image papers, use Quick Generate Slots.",
         )
 
-    pdf_path = get_verified_file_path(exam.question_paper.file_path)
-    extracted = extract_questions_from_pdf(pdf_path, exam.total_marks)
+    pdf_source = exam.question_paper.file_data if exam.question_paper.file_data else get_verified_file_path(exam.question_paper.file_path)
+    extracted = extract_questions_from_pdf(pdf_source, exam.total_marks)
     if not extracted:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,

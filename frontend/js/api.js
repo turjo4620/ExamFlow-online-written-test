@@ -93,7 +93,14 @@ const api = {
     const res = await fetch(`${API_BASE}${path}`, {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
     });
-    if (!res.ok) throw new Error('Unable to load protected file.');
+    if (!res.ok) {
+      let msg = `Unable to load protected file (${res.status}).`;
+      try {
+        const errData = await res.json();
+        if (errData && errData.detail) msg = errData.detail;
+      } catch {}
+      throw new Error(msg);
+    }
     return await res.blob();
   },
 

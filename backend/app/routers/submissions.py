@@ -2,7 +2,7 @@ from datetime import timedelta
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from sqlalchemy.orm import Session, joinedload
 
 from app.core.config import settings
@@ -433,6 +433,12 @@ def get_answer_image_file(
     if not img:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Image not found.")
 
+    if img.file_data:
+        return Response(
+            content=img.file_data,
+            media_type=img.content_type,
+            headers={"Content-Disposition": f'inline; filename="page_{img.page_number}_{img.original_filename}"'},
+        )
     file_path = get_verified_file_path(img.file_path)
     return FileResponse(
         path=str(file_path),
