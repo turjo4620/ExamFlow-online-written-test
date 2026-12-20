@@ -41,9 +41,9 @@ def create_notification(
     notif = Notification(
         user_id=user_id,
         type=notif_type,
-        title=title,
-        message=message,
-        link=link,
+        title=(title or "")[:180],
+        message=message or "",
+        link=link[:255] if link else None,
     )
     db.add(notif)
     if user_email:

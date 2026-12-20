@@ -3,7 +3,7 @@ from typing import List, Optional
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from fastapi.responses import FileResponse, Response
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.core.config import settings
 from app.core.dependencies import get_current_user, require_roles
@@ -71,7 +71,7 @@ def _get_submission_full(db: Session, submission_id: int) -> Submission:
         .options(
             joinedload(Submission.exam),
             joinedload(Submission.student).joinedload(User.student_profile),
-            joinedload(Submission.images),
+            selectinload(Submission.images),
             joinedload(Submission.result),
         )
         .filter(Submission.id == submission_id)
@@ -186,7 +186,7 @@ def list_my_submissions(
         .options(
             joinedload(Submission.exam),
             joinedload(Submission.student).joinedload(User.student_profile),
-            joinedload(Submission.images),
+            selectinload(Submission.images),
             joinedload(Submission.result),
         )
         .filter(Submission.student_id == student.id)

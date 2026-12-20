@@ -1,7 +1,7 @@
 from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.core.dependencies import require_roles
 from app.database.session import get_db
@@ -39,7 +39,7 @@ def list_student_results(
             Submission.student_id == student.id,
             Result.is_published.is_(True),
         )
-        .order_by(Result.published_at.desc())
+        .order_by(Result.published_at.desc().nullslast(), Result.id.desc())
         .all()
     )
     return [
@@ -75,10 +75,10 @@ def get_student_result_detail(
         db.query(Result)
         .options(
             joinedload(Result.submission).joinedload(Submission.exam),
-            joinedload(Result.submission).joinedload(Submission.images),
-            joinedload(Result.submission).joinedload(Submission.annotations),
+            joinedload(Result.submission).selectinload(Submission.images),
+            joinedload(Result.submission).selectinload(Submission.annotations),
             joinedload(Result.submission)
-            .joinedload(Submission.question_evaluations)
+            .selectinload(Submission.question_evaluations)
             .joinedload(QuestionEvaluation.exam_question),
         )
         .filter(Result.id == result_id)
@@ -106,7 +106,7 @@ def get_student_result_detail(
             awarded_marks=qe.awarded_marks,
             comment=qe.comment,
         )
-        for qe in sorted(sub.question_evaluations, key=lambda x: x.exam_question.question_number)
+        for qe in sorted([x for x in sub.question_evaluations if x.exam_question is not None], key=lambda x: x.exam_question.question_number)
     ]
 
     images = [AnswerImageOut.model_validate(i) for i in sub.images] if res.show_annotated_sheets else []

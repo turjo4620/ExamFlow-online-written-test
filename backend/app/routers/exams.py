@@ -3,7 +3,7 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
 from fastapi.responses import FileResponse, Response
 from sqlalchemy import or_
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.core.dependencies import get_current_user, require_roles
 from app.database.session import get_db
@@ -107,7 +107,7 @@ def _get_exam_or_404(db: Session, exam_id: int) -> Exam:
         .options(
             joinedload(Exam.teacher),
             joinedload(Exam.question_paper),
-            joinedload(Exam.questions),
+            selectinload(Exam.questions),
         )
         .filter(Exam.id == exam_id)
         .first()
@@ -213,7 +213,7 @@ def list_exams(
     query = db.query(Exam).options(
         joinedload(Exam.teacher),
         joinedload(Exam.question_paper),
-        joinedload(Exam.questions),
+        selectinload(Exam.questions),
     )
 
     if current_user.role == UserRole.TEACHER:

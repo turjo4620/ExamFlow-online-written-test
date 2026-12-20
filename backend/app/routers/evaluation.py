@@ -1,7 +1,7 @@
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.core.dependencies import require_roles
 from app.database.session import get_db
@@ -42,11 +42,11 @@ def _load_submission_for_eval(db: Session, submission_id: int, teacher: User) ->
     sub = (
         db.query(Submission)
         .options(
-            joinedload(Submission.exam).joinedload(Exam.questions),
+            joinedload(Submission.exam).selectinload(Exam.questions),
             joinedload(Submission.student).joinedload(User.student_profile),
-            joinedload(Submission.images),
-            joinedload(Submission.question_evaluations).joinedload(QuestionEvaluation.exam_question),
-            joinedload(Submission.annotations),
+            selectinload(Submission.images),
+            selectinload(Submission.question_evaluations).joinedload(QuestionEvaluation.exam_question),
+            selectinload(Submission.annotations),
             joinedload(Submission.result),
         )
         .filter(Submission.id == submission_id)
@@ -71,7 +71,7 @@ def _build_workspace_out(sub: Submission) -> EvaluationWorkspaceOut:
     exam = sub.exam
     q_evals = []
     obtained = 0.0
-    for qe in sorted(sub.question_evaluations, key=lambda x: x.exam_question.question_number):
+    for qe in sorted([x for x in sub.question_evaluations if x.exam_question is not None], key=lambda x: x.exam_question.question_number):
         obtained += qe.awarded_marks
         q_evals.append(
             QuestionEvaluationOut(
@@ -133,7 +133,7 @@ def list_teacher_submissions(
         .options(
             joinedload(Submission.exam),
             joinedload(Submission.student).joinedload(User.student_profile),
-            joinedload(Submission.images),
+            selectinload(Submission.images),
             joinedload(Submission.result),
         )
         .filter(Submission.status != SubmissionStatus.IN_PROGRESS)

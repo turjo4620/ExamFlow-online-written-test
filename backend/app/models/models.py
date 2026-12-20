@@ -201,7 +201,7 @@ class QuestionPaper(Base):
     file_path: Mapped[str] = mapped_column(String(512), nullable=False)
     content_type: Mapped[str] = mapped_column(String(100), nullable=False)
     file_size_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
-    file_data: Mapped[Optional[bytes]] = mapped_column(LargeBinary, nullable=True)
+    file_data: Mapped[Optional[bytes]] = mapped_column(LargeBinary, nullable=True, deferred=True)
     uploaded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
     exam: Mapped["Exam"] = relationship(back_populates="question_paper")
@@ -298,7 +298,7 @@ class AnswerImage(Base):
     file_size_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
     width: Mapped[int] = mapped_column(Integer, nullable=False)
     height: Mapped[int] = mapped_column(Integer, nullable=False)
-    file_data: Mapped[Optional[bytes]] = mapped_column(LargeBinary, nullable=True)
+    file_data: Mapped[Optional[bytes]] = mapped_column(LargeBinary, nullable=True, deferred=True)
     uploaded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
     submission: Mapped["Submission"] = relationship(back_populates="images")

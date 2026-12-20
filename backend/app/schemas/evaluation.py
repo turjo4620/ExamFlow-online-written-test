@@ -97,7 +97,7 @@ class StudentResultListItem(BaseModel):
     percentage: float
     grade: Optional[str] = None
     show_annotated_sheets: bool
-    published_at: datetime
+    published_at: Optional[datetime] = None
 
 
 class StudentResultDetailOut(StudentResultListItem):
