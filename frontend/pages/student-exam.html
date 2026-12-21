@@ -6,6 +6,9 @@
   <title>Examination & Question-Wise Answer Upload — ExamFlow</title>
   <link rel="stylesheet" href="/css/styles.css"/>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css"/>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
 </head>
 <body>
   <div class="app-shell">
@@ -37,6 +40,19 @@
           <div id="question-paper-viewer" style="display:none;margin-top:16px;"></div>
         </div>
 
+
+        <!-- Official Solution PDF Card (Locked while in_progress, unlocks instantly after submission) -->
+        <div class="card mb-4" id="solution-paper-card" style="display:none;border-left:4px solid #16a34a;">
+          <div class="flex justify-between items-center" style="flex-wrap:wrap;gap:10px;">
+            <div>
+              <h3 class="card-title" style="margin:0 0 4px;">📘 Official Solution PDF</h3>
+              <div class="text-sm text-muted" id="solution-paper-status"></div>
+            </div>
+            <button class="btn btn-success btn-sm" id="view-solution-btn" style="display:none;">📘 View Solution PDF</button>
+          </div>
+          <div id="solution-paper-viewer" style="display:none;margin-top:14px;"></div>
+        </div>
+
         <!-- Start Exam Prompt (before student starts) -->
         <div class="card mb-4" id="start-exam-box" style="display:none;text-align:center;padding:30px 20px;">
           <h3 class="card-title mb-3">Ready to Begin?</h3>
@@ -44,8 +60,11 @@
           <button class="btn btn-primary" id="start-exam-btn">Start Examination & Enable Answer Uploads</button>
         </div>
 
-        <!-- Serial Top-to-Bottom Question-by-Question Cards -->
+        <!-- Serial Top-to-Bottom Question-by-Question Cards (Written) -->
         <div id="serial-questions-container"></div>
+
+        <!-- MCQ Exam & Instant Review Container -->
+        <div id="mcq-exam-container" style="display:none;"></div>
 
         <!-- Sticky Bottom Submission Bar -->
         <div class="card mt-4" id="submit-bar-card" style="display:none;">

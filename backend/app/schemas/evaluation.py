@@ -61,6 +61,8 @@ class EvaluationWorkspaceOut(BaseModel):
     student_id: int
     student_name: str
     student_id_number: Optional[str] = None
+    student_phone: Optional[str] = None
+    result_id: Optional[int] = None
     status: SubmissionStatus
     submitted_at: Optional[datetime] = None
     images: List[AnswerImageOut]
@@ -98,6 +100,8 @@ class StudentResultListItem(BaseModel):
     grade: Optional[str] = None
     show_annotated_sheets: bool
     published_at: Optional[datetime] = None
+    exam_type: str = 'written'
+    has_solution_paper: bool = False
 
 
 class StudentResultDetailOut(StudentResultListItem):

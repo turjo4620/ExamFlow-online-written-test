@@ -6,6 +6,8 @@ let currentSubmission = null;
 let pdfDoc = null;
 let pdfPageNum = 1;
 let paperLoaded = false;
+let mcqQuestions = [];
+const mcqSelected = new Map();
 const objectUrlCache = new Map();
 
 document.addEventListener('DOMContentLoaded', async () => {
@@ -52,7 +54,21 @@ async function loadExamAndState(examId) {
         `<div class="empty-state">Examination is currently <strong>${escapeHtml(currentExam.time_phase)}</strong> and not open for new submissions.</div>`;
     }
 
-    await renderSerialQuestions();
+    renderSolutionCard();
+    if (currentExam.exam_type === 'mcq') {
+      document.getElementById('serial-questions-container').style.display = 'none';
+      document.getElementById('submit-bar-card').style.display = 'none';
+      document.getElementById('mcq-exam-container').style.display = 'block';
+      if (currentExam.my_submission_id || (currentExam.time_phase === 'active' && currentExam.status === 'published')) {
+        const startText = document.querySelector('#start-exam-box p');
+        if (startText) startText.textContent = 'Select the best option (A, B, C, or D) for each question. Submit to see your instant score, explanations, and official solution.';
+        const startBtn = document.getElementById('start-exam-btn');
+        if (startBtn) startBtn.textContent = 'Start MCQ Examination';
+      }
+      await renderMcqWorkspace();
+    } else {
+      await renderSerialQuestions();
+    }
   } catch (err) {
     showToast(err.message, 'error');
   }
@@ -137,8 +153,14 @@ async function startExam() {
   try {
     currentSubmission = await api.post(`/exams/${currentExam.id}/submissions`);
     document.getElementById('start-exam-box').style.display = 'none';
-    showToast('Examination started! Upload your handwritten answer under each question below.', 'success');
-    await renderSerialQuestions();
+    renderSolutionCard();
+    if (currentExam.exam_type === 'mcq') {
+      showToast('MCQ Examination started! Choose your answers and submit when ready.', 'success');
+      await renderMcqWorkspace();
+    } else {
+      showToast('Examination started! Upload your handwritten answer under each question below.', 'success');
+      await renderSerialQuestions();
+    }
   } catch (err) {
     showToast(err.message, 'error');
   }
@@ -296,11 +318,12 @@ async function uploadForQuestion(questionId, fileList, pWrap, pFill) {
     fd.append('exam_question_id', String(questionId));
   }
   for (const f of fileList) {
-    if (!['image/jpeg', 'image/png'].includes(f.type) && !/\.(jpe?g|png)$/i.test(f.name)) {
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(f.type) && !/\.(jpe?g|png|webp)$/i.test(f.name)) {
       showToast(`Skipped unsupported file: ${f.name}`, 'warning');
       continue;
     }
-    fd.append('files', f);
+    const prepared = await compressHandwrittenImage(f);
+    fd.append('files', prepared, prepared.name);
   }
   if (!fd.has('files')) return;
 
@@ -369,6 +392,7 @@ async function finalizeSubmission() {
     currentSubmission = await api.post(`/submissions/${currentSubmission.id}/submit`);
     document.getElementById('confirm-submit-modal').classList.remove('open');
     showToast('Answer sheet submitted successfully!', 'success');
+    renderSolutionCard();
     await renderSerialQuestions();
   } catch (err) {
     showToast(err.message, 'error');
@@ -376,4 +400,288 @@ async function finalizeSubmission() {
     btn.disabled = false;
     btn.textContent = 'Confirm & Submit Permanently';
   }
+}
+
+
+/**
+ * Gentle high-quality client-side image compressor for handwritten answer sheets.
+ * Keeps handwriting sharp (max 2000px, JPEG quality 0.88) while trimming multi-MB bloat.
+ */
+async function compressHandwrittenImage(file) {
+  try {
+    if (!file || file.size < 450 * 1024) return file;
+    const dataUrl = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+    const img = await new Promise((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = reject;
+      el.src = dataUrl;
+    });
+    const maxDim = 2000;
+    let w = img.naturalWidth || img.width;
+    let h = img.naturalHeight || img.height;
+    if (w > maxDim || h > maxDim) {
+      const ratio = Math.min(maxDim / w, maxDim / h);
+      w = Math.round(w * ratio);
+      h = Math.round(h * ratio);
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(img, 0, 0, w, h);
+
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.88));
+    if (!blob || blob.size >= file.size) return file;
+    const baseName = (file.name || 'answer_page').replace(/\.[^.]+$/, '');
+    return new File([blob], `${baseName}.jpg`, { type: 'image/jpeg' });
+  } catch {
+    return file;
+  }
+}
+
+function renderMathSafe(el) {
+  if (window.renderMathInElement && el) {
+    try {
+      renderMathInElement(el, {
+        delimiters: [
+          { left: '$$', right: '$$', display: true },
+          { left: '$', right: '$', display: false },
+        ],
+        throwOnError: false,
+      });
+    } catch {}
+  }
+}
+
+function renderSolutionCard() {
+  const card = document.getElementById('solution-paper-card');
+  if (!card || !currentExam || !currentExam.has_solution_paper) {
+    if (card) card.style.display = 'none';
+    return;
+  }
+  card.style.display = 'block';
+  const statusEl = document.getElementById('solution-paper-status');
+  const btn = document.getElementById('view-solution-btn');
+  const unlocked = currentSubmission && currentSubmission.status !== 'in_progress';
+
+  if (unlocked) {
+    statusEl.textContent = 'Your submission is locked — you can now view or download the official solution paper!';
+    btn.style.display = 'inline-flex';
+    btn.onclick = openSolutionPaper;
+  } else {
+    statusEl.textContent = '🔒 Locked during the exam. This solution PDF will unlock immediately after you submit.';
+    btn.style.display = 'none';
+  }
+}
+
+async function openSolutionPaper() {
+  const btn = document.getElementById('view-solution-btn');
+  const viewer = document.getElementById('solution-paper-viewer');
+  btn.disabled = true;
+  btn.textContent = 'Loading Solution...';
+  try {
+    const blob = await api.fetchProtectedBlob(`/exams/${currentExam.id}/solution-paper/file`);
+    const url = URL.createObjectURL(blob);
+    viewer.style.display = 'block';
+    if (currentExam.solution_paper && currentExam.solution_paper.content_type === 'application/pdf') {
+      viewer.innerHTML = `
+        <div class="mb-3 flex gap-2">
+          <a class="btn btn-primary btn-sm" href="${url}" target="_blank" rel="noopener">Open Solution PDF in New Tab</a>
+          <a class="btn btn-outline btn-sm" href="${url}" download="${escapeHtml(currentExam.solution_paper.original_filename || 'Solution.pdf')}">Download PDF</a>
+        </div>
+        <iframe src="${url}" style="width:100%;height:580px;border:1px solid var(--border);border-radius:8px;"></iframe>`;
+    } else {
+      viewer.innerHTML = `<img src="${url}" alt="Official Solution" style="width:100%;border-radius:8px;border:1px solid var(--border);"/>`;
+    }
+    btn.textContent = '📘 Solution Loaded';
+  } catch (err) {
+    showToast(err.message, 'error');
+    btn.textContent = '📘 View Solution PDF';
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function renderMcqWorkspace() {
+  const container = document.getElementById('mcq-exam-container');
+  const badge = document.getElementById('sub-status-badge');
+  if (currentSubmission) badge.innerHTML = statusBadge(currentSubmission.status);
+
+  if (!currentSubmission) {
+    container.innerHTML = '';
+    return;
+  }
+
+  // Already submitted -> show instant full MCQ review!
+  if (currentSubmission.status !== 'in_progress') {
+    container.innerHTML = '<div class="spinner"></div>';
+    try {
+      const reviewData = await api.get(`/submissions/${currentSubmission.id}/mcq/review`);
+      renderMcqReview(container, reviewData);
+    } catch (err) {
+      container.innerHTML = `<div class="empty-state">${escapeHtml(err.message)}</div>`;
+    }
+    return;
+  }
+
+  // Active MCQ exam -> fetch student questions (without answers)
+  container.innerHTML = '<div class="spinner"></div>';
+  try {
+    mcqQuestions = await api.get(`/exams/${currentExam.id}/mcq/questions`);
+    if (!mcqQuestions.length) {
+      container.innerHTML = '<div class="empty-state">No MCQ questions have been added to this examination yet.</div>';
+      return;
+    }
+
+    container.innerHTML = `
+      <div id="mcq-list">
+        ${mcqQuestions.map((q) => {
+          const opts = [
+            ['A', q.option_a],
+            ['B', q.option_b],
+            ['C', q.option_c],
+            ['D', q.option_d],
+          ];
+          return `
+            <div class="card mb-4 mcq-q-card" data-qid="${q.id}">
+              <div class="card-header" style="margin-bottom:10px;">
+                <div>
+                  <span class="badge badge-primary" style="margin-right:8px;">Q${q.question_number}</span>
+                  <span class="text-sm text-muted">+${q.marks} mark${q.marks === 1 ? '' : 's'}${q.negative_marks > 0 ? ` • −${q.negative_marks} negative` : ''}</span>
+                </div>
+                <button type="button" class="btn btn-outline btn-sm mcq-clear-btn" data-qid="${q.id}" style="padding:3px 9px;font-size:0.78rem;">Clear</button>
+              </div>
+              <div class="mb-3" style="font-size:1rem;font-weight:600;white-space:pre-wrap;">${escapeHtml(q.question_text)}</div>
+              <div style="display:grid;gap:8px;">
+                ${opts.map(([letter, txt]) => `
+                  <label class="mcq-opt-label" style="display:flex;align-items:flex-start;gap:10px;padding:10px 14px;border:1.5px solid var(--border);border-radius:8px;cursor:pointer;background:var(--surface-alt);">
+                    <input type="radio" name="mcq_q_${q.id}" value="${letter}" data-qid="${q.id}" style="margin-top:3px;"/>
+                    <span><strong>${letter}.</strong> ${escapeHtml(txt)}</span>
+                  </label>`).join('')}
+              </div>
+            </div>`;
+        }).join('')}
+      </div>
+      <div class="card mt-4">
+        <div class="flex justify-between items-center" style="flex-wrap:wrap;gap:12px;">
+          <div>
+            <strong id="mcq-answered-count">0 / ${mcqQuestions.length} questions answered</strong>
+            <div class="text-sm text-muted">Unanswered questions carry 0 marks (no negative marking).</div>
+          </div>
+          <button class="btn btn-success" id="mcq-submit-btn">Submit MCQ Exam & See Instant Result</button>
+        </div>
+      </div>`;
+
+    container.querySelectorAll('input[type="radio"]').forEach((radio) => {
+      radio.onchange = () => {
+        mcqSelected.set(Number(radio.dataset.qid), radio.value);
+        updateMcqCounter();
+      };
+    });
+    container.querySelectorAll('.mcq-clear-btn').forEach((btn) => {
+      btn.onclick = () => {
+        const qid = Number(btn.dataset.qid);
+        mcqSelected.delete(qid);
+        container.querySelectorAll(`input[name="mcq_q_${qid}"]`).forEach((r) => { r.checked = false; });
+        updateMcqCounter();
+      };
+    });
+    document.getElementById('mcq-submit-btn').onclick = submitMcqExam;
+    renderMathSafe(container);
+  } catch (err) {
+    container.innerHTML = `<div class="empty-state">${escapeHtml(err.message)}</div>`;
+  }
+}
+
+function updateMcqCounter() {
+  const el = document.getElementById('mcq-answered-count');
+  if (el) el.textContent = `${mcqSelected.size} / ${mcqQuestions.length} questions answered`;
+}
+
+async function submitMcqExam() {
+  const ok = await confirmDialog(
+    'Submit MCQ Examination',
+    `You answered ${mcqSelected.size} out of ${mcqQuestions.length} questions. Once submitted, you cannot change your answers.`,
+    'Submit Permanently'
+  );
+  if (!ok) return;
+
+  const btn = document.getElementById('mcq-submit-btn');
+  btn.disabled = true;
+  btn.textContent = 'Grading...';
+  try {
+    const answers = mcqQuestions.map((q) => ({
+      mcq_question_id: q.id,
+      selected_option: mcqSelected.get(q.id) || null,
+    }));
+    const reviewData = await api.post(`/submissions/${currentSubmission.id}/mcq/submit`, { answers });
+    currentSubmission.status = 'published';
+    document.getElementById('sub-status-badge').innerHTML = statusBadge('published');
+    showToast(`MCQ graded! You scored ${reviewData.total_obtained_marks} / ${reviewData.total_max_marks} (${reviewData.percentage}%).`, 'success');
+    renderSolutionCard();
+    renderMcqReview(document.getElementById('mcq-exam-container'), reviewData);
+  } catch (err) {
+    showToast(err.message, 'error');
+    btn.disabled = false;
+    btn.textContent = 'Submit MCQ Exam & See Instant Result';
+  }
+}
+
+function renderMcqReview(container, data) {
+  container.innerHTML = `
+    <div class="card mb-4" style="border-left:4px solid var(--primary);">
+      <div class="flex justify-between items-center" style="flex-wrap:wrap;gap:14px;">
+        <div>
+          <h3 class="card-title" style="margin:0 0 6px;">🎯 Instant MCQ Result</h3>
+          <div class="flex gap-2" style="flex-wrap:wrap;">
+            <span class="badge badge-success">✓ Correct: ${data.correct_count}</span>
+            <span class="badge badge-danger">✗ Wrong: ${data.wrong_count}</span>
+            <span class="badge badge-neutral">— Skipped: ${data.unanswered_count}</span>
+          </div>
+        </div>
+        <div style="text-align:right;">
+          <div style="font-size:1.7rem;font-weight:800;color:var(--primary);">${data.total_obtained_marks} / ${data.total_max_marks}</div>
+          <div class="text-sm text-muted">${data.percentage}% • Grade ${escapeHtml(data.grade)}</div>
+        </div>
+      </div>
+    </div>
+    ${data.review.map((r) => {
+      const borderCol = r.selected_option === null ? 'var(--border)' : (r.is_correct ? '#16a34a' : '#dc2626');
+      const statusTxt = r.selected_option === null
+        ? '<span class="badge badge-neutral">Skipped (0)</span>'
+        : (r.is_correct
+          ? `<span class="badge badge-success">Correct (+${r.marks_awarded})</span>`
+          : `<span class="badge badge-danger">Wrong (${r.marks_awarded})</span>`);
+      const opts = [['A', r.option_a], ['B', r.option_b], ['C', r.option_c], ['D', r.option_d]];
+      return `
+        <div class="card mb-3" style="border-left:4px solid ${borderCol};">
+          <div class="flex justify-between items-center mb-2">
+            <strong>Q${r.question_number}. ${escapeHtml(r.question_text)}</strong>
+            ${statusTxt}
+          </div>
+          <div class="text-sm" style="display:grid;gap:4px;">
+            ${opts.map(([l, t]) => {
+              const isCorr = l === r.correct_option;
+              const isSel = l === r.selected_option;
+              const bg = isCorr ? 'rgba(22,163,74,0.12)' : (isSel ? 'rgba(220,38,38,0.1)' : 'transparent');
+              return `<div style="padding:5px 8px;border-radius:6px;background:${bg};">
+                <strong>${l}.</strong> ${escapeHtml(t)}
+                ${isCorr ? ' <strong style="color:#16a34a;">✓ Correct Answer</strong>' : ''}
+                ${isSel && !isCorr ? ' <strong style="color:#dc2626;">✗ Your Answer</strong>' : ''}
+              </div>`;
+            }).join('')}
+          </div>
+          ${r.explanation ? `<div class="text-sm mt-2" style="padding:8px 10px;background:var(--surface-alt);border-radius:6px;"><strong>Explanation:</strong> ${escapeHtml(r.explanation)}</div>` : ''}
+        </div>`;
+    }).join('')}
+  `;
+  renderMathSafe(container);
 }

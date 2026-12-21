@@ -21,6 +21,12 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('auto-extract-btn').onclick = autoExtractFromPdf;
   document.getElementById('quick-slots-btn').onclick = quickGenerateSlots;
   document.getElementById('save-q-scheme-btn').onclick = saveQuestionScheme;
+  document.getElementById('sol-upload-btn').onclick = uploadSolutionPaper;
+  document.getElementById('sol-preview-btn').onclick = previewSolutionPaper;
+  document.getElementById('sol-remove-btn').onclick = removeSolutionPaper;
+  document.getElementById('mcq-template-btn').onclick = downloadMcqTemplate;
+  document.getElementById('mcq-import-btn').onclick = importMcqFile;
+  document.getElementById('ex-type').onchange = toggleNegMarksField;
 
   await loadExams();
 });
@@ -42,10 +48,19 @@ async function loadExams() {
           <tbody>
             ${examsCache.map((e) => `
               <tr>
-                <td><strong>${escapeHtml(e.title)}</strong><div class="text-sm text-muted">${escapeHtml(e.subject)} • ${escapeHtml(e.department)}</div></td>
+                <td>
+                  <strong>${escapeHtml(e.title)}</strong>
+                  <span class="badge ${e.exam_type === 'mcq' ? 'badge-primary' : 'badge-neutral'}" style="margin-left:6px;">${e.exam_type === 'mcq' ? 'MCQ' : 'Written'}</span>
+                  <div class="text-sm text-muted">${escapeHtml(e.subject)} • ${escapeHtml(e.department)}</div>
+                </td>
                 <td class="text-sm">${formatDateTime(e.start_time)}<div class="text-muted">to ${formatDateTime(e.end_time)}</div></td>
-                <td><strong>${e.total_marks}</strong> (${e.questions.length} Qs)</td>
-                <td>${e.has_question_paper ? '<span class="badge badge-success">Uploaded</span>' : '<span class="badge badge-warning">None</span>'}</td>
+                <td><strong>${e.total_marks}</strong> (${e.exam_type === 'mcq' ? `${e.mcq_count} MCQs` : `${e.questions.length} Qs`})</td>
+                <td>
+                  ${e.exam_type === 'mcq'
+                    ? (e.mcq_count > 0 ? `<span class="badge badge-success">${e.mcq_count} MCQs</span>` : '<span class="badge badge-warning">Import Excel</span>')
+                    : (e.has_question_paper ? '<span class="badge badge-success">Question PDF</span>' : '<span class="badge badge-warning">No Q-PDF</span>')}
+                  ${e.has_solution_paper ? '<div style="margin-top:4px;"><span class="badge badge-primary">📘 Solution PDF</span></div>' : ''}
+                </td>
                 <td>${statusBadge(e.status)}</td>
                 <td><button class="btn btn-outline btn-sm" onclick="viewParticipants(${e.id})">${e.submission_count} view</button></td>
                 <td>
@@ -78,6 +93,8 @@ function openExamModal(examId) {
     document.getElementById('ex-dept').value = e.department;
     document.getElementById('ex-year').value = e.academic_year;
     document.getElementById('ex-section').value = e.section || '';
+    document.getElementById('ex-type').value = e.exam_type || 'written';
+    document.getElementById('ex-neg-marks').value = e.default_negative_marks ?? 0;
     document.getElementById('ex-status').value = e.status;
     document.getElementById('ex-marks').value = e.total_marks;
     document.getElementById('ex-duration').value = e.duration_minutes;
@@ -88,11 +105,14 @@ function openExamModal(examId) {
   } else {
     document.getElementById('exam-modal-title').textContent = 'Create Examination';
     document.getElementById('ex-id').value = '';
+    document.getElementById('ex-type').value = 'written';
+    document.getElementById('ex-neg-marks').value = '0.25';
     const now = new Date();
     const end = new Date(now.getTime() + 2 * 60 * 60 * 1000);
     document.getElementById('ex-start').value = toLocalInputValue(now.toISOString());
     document.getElementById('ex-end').value = toLocalInputValue(end.toISOString());
   }
+  toggleNegMarksField();
   document.getElementById('exam-modal').classList.add('open');
 }
 
@@ -105,6 +125,8 @@ async function saveExamForm(ev) {
     department: document.getElementById('ex-dept').value.trim(),
     academic_year: document.getElementById('ex-year').value.trim(),
     section: document.getElementById('ex-section').value.trim() || null,
+    exam_type: document.getElementById('ex-type').value,
+    default_negative_marks: Number(document.getElementById('ex-neg-marks').value) || 0,
     status: document.getElementById('ex-status').value,
     total_marks: Number(document.getElementById('ex-marks').value),
     duration_minutes: Number(document.getElementById('ex-duration').value),
@@ -142,9 +164,20 @@ async function deleteExam(id) {
   } catch (err) { showToast(err.message, 'error'); }
 }
 
-function openPaperModal(examId) {
+function toggleNegMarksField() {
+  const isMcq = document.getElementById('ex-type').value === 'mcq';
+  document.getElementById('ex-neg-wrap').style.opacity = isMcq ? '1' : '0.45';
+}
+
+async function openPaperModal(examId) {
   activeExamForPaper = examsCache.find((x) => x.id === examId);
-  document.getElementById('paper-modal-title').textContent = `Paper & Scheme — ${activeExamForPaper.title}`;
+  const isMcq = activeExamForPaper.exam_type === 'mcq';
+  document.getElementById('paper-modal-title').textContent = `${isMcq ? 'MCQ Bank & Solution' : 'Paper & Scheme'} — ${activeExamForPaper.title}`;
+
+  document.getElementById('written-qp-section').style.display = isMcq ? 'none' : 'block';
+  document.getElementById('written-scheme-section').style.display = isMcq ? 'none' : 'block';
+  document.getElementById('mcq-import-section').style.display = isMcq ? 'block' : 'none';
+
   const info = document.getElementById('current-paper-info');
   const hasQp = activeExamForPaper.has_question_paper;
   info.textContent = hasQp
@@ -154,9 +187,21 @@ function openPaperModal(examId) {
   document.getElementById('qp-remove-btn').style.display = hasQp ? 'inline-flex' : 'none';
   document.getElementById('auto-extract-btn').style.display = (hasQp && activeExamForPaper.question_paper.content_type === 'application/pdf') ? 'inline-flex' : 'none';
 
-  const rowsWrap = document.getElementById('q-scheme-rows');
-  rowsWrap.innerHTML = '';
-  (activeExamForPaper.questions || []).forEach((q) => addQuestionRow(q.question_number, q.label, q.max_marks, q.question_text || ""));
+  const solInfo = document.getElementById('current-sol-info');
+  const hasSol = activeExamForPaper.has_solution_paper;
+  solInfo.textContent = hasSol
+    ? `Current solution: ${activeExamForPaper.solution_paper.original_filename} (${Math.round(activeExamForPaper.solution_paper.file_size_bytes / 1024)} KB)`
+    : 'No solution PDF uploaded yet (optional — students can view it immediately after submitting).';
+  document.getElementById('sol-preview-btn').style.display = hasSol ? 'inline-flex' : 'none';
+  document.getElementById('sol-remove-btn').style.display = hasSol ? 'inline-flex' : 'none';
+
+  if (isMcq) {
+    await loadMcqPreview(examId);
+  } else {
+    const rowsWrap = document.getElementById('q-scheme-rows');
+    rowsWrap.innerHTML = '';
+    (activeExamForPaper.questions || []).forEach((q) => addQuestionRow(q.question_number, q.label, q.max_marks, q.question_text || ""));
+  }
   document.getElementById('paper-modal').classList.add('open');
 }
 
@@ -283,4 +328,91 @@ function quickGenerateSlots() {
     addQuestionRow(i, `Question ${i}`, m, `See Question ${i} in the attached question paper above.`);
   }
   showToast(`Generated ${count} question slots. Click "Save Marking Scheme" to apply.`, 'info');
+}
+
+
+async function uploadSolutionPaper() {
+  const file = document.getElementById('sol-file-input').files[0];
+  if (!file) return showToast('Select a solution PDF or image file first.', 'warning');
+  const fd = new FormData();
+  fd.append('file', file);
+  try {
+    await api.uploadWithProgress(`/exams/${activeExamForPaper.id}/solution-paper`, fd);
+    showToast('Official Solution PDF uploaded! Students will unlock it right after submission.', 'success');
+    document.getElementById('sol-file-input').value = '';
+    await loadExams();
+    openPaperModal(activeExamForPaper.id);
+  } catch (err) { showToast(err.message, 'error'); }
+}
+
+async function previewSolutionPaper() {
+  try {
+    const url = await api.fetchProtectedObjectUrl(`/exams/${activeExamForPaper.id}/solution-paper/file`);
+    window.open(url, '_blank');
+  } catch (err) { showToast(err.message, 'error'); }
+}
+
+async function removeSolutionPaper() {
+  try {
+    await api.del(`/exams/${activeExamForPaper.id}/solution-paper`);
+    showToast('Solution paper removed.', 'success');
+    await loadExams();
+    openPaperModal(activeExamForPaper.id);
+  } catch (err) { showToast(err.message, 'error'); }
+}
+
+async function downloadMcqTemplate() {
+  try {
+    const blob = await api.fetchProtectedBlob('/mcq/template.xlsx');
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'ExamFlow_MCQ_Template.xlsx';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  } catch (err) { showToast(err.message, 'error'); }
+}
+
+async function importMcqFile() {
+  const file = document.getElementById('mcq-file-input').files[0];
+  if (!file) return showToast('Select an Excel (.xlsx) or CSV (.csv) file first.', 'warning');
+  const fd = new FormData();
+  fd.append('file', file);
+  try {
+    const imported = await api.uploadWithProgress(`/exams/${activeExamForPaper.id}/mcq/import`, fd);
+    showToast(`Imported ${imported.length} MCQ questions! Total marks updated automatically.`, 'success');
+    document.getElementById('mcq-file-input').value = '';
+    await loadExams();
+    openPaperModal(activeExamForPaper.id);
+  } catch (err) { showToast(err.message, 'error'); }
+}
+
+async function loadMcqPreview(examId) {
+  const wrap = document.getElementById('mcq-preview-list');
+  wrap.innerHTML = '<div class="spinner"></div>';
+  try {
+    const qs = await api.get(`/exams/${examId}/mcq/questions`);
+    if (!qs.length) {
+      wrap.innerHTML = '<div class="empty-state">No MCQ questions imported yet. Download the Excel template and upload your .xlsx file above.</div>';
+      return;
+    }
+    wrap.innerHTML = `
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>#</th><th>Question</th><th>Answer</th><th>Marks / Neg</th></tr></thead>
+          <tbody>
+            ${qs.map((q) => `
+              <tr>
+                <td><strong>${q.question_number}</strong></td>
+                <td class="text-sm">${escapeHtml(q.question_text)}<div class="text-muted">A) ${escapeHtml(q.option_a)} | B) ${escapeHtml(q.option_b)} | C) ${escapeHtml(q.option_c)} | D) ${escapeHtml(q.option_d)}</div></td>
+                <td><span class="badge badge-success">${escapeHtml(q.correct_option)}</span></td>
+                <td class="text-sm">+${q.marks} / −${q.negative_marks}</td>
+              </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>`;
+  } catch (err) {
+    wrap.innerHTML = `<div class="empty-state">${escapeHtml(err.message)}</div>`;
+  }
 }

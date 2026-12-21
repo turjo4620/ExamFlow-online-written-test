@@ -53,28 +53,62 @@ async function loadResultDetail(resultId) {
           <div class="text-sm text-muted">${escapeHtml(currentDetail.subject)} • Published ${formatDateTime(currentDetail.published_at)}</div>
         </div>
         <div class="flex gap-3 items-center">
+          ${currentDetail.has_solution_paper ? `<button class="btn btn-success btn-sm" id="res-view-solution-btn">📘 View Solution PDF</button>` : ''}
           <div style="text-align:right;">
             <div style="font-size:1.6rem;font-weight:800;color:var(--primary);">${currentDetail.total_obtained_marks} / ${currentDetail.total_max_marks}</div>
             <div class="text-sm text-muted">${currentDetail.percentage}% • Grade ${escapeHtml(currentDetail.grade || '—')}</div>
           </div>
         </div>
       </div>`;
+    const solBtn = document.getElementById('res-view-solution-btn');
+    if (solBtn) {
+      solBtn.onclick = async () => {
+        try {
+          const url = await api.fetchProtectedObjectUrl(`/exams/${currentDetail.exam_id}/solution-paper/file`);
+          window.open(url, '_blank');
+        } catch (e) { showToast(e.message, 'error'); }
+      };
+    }
 
-    document.getElementById('question-breakdown-card').innerHTML = `
-      <h3 class="card-title mb-3">Question-Wise Marks</h3>
-      <div class="table-wrap">
-        <table class="data-table">
-          <thead><tr><th>Question</th><th>Marks</th><th>Teacher Comment</th></tr></thead>
-          <tbody>
-            ${currentDetail.question_evaluations.map((q) => `
-              <tr>
-                <td><strong>${escapeHtml(q.label)}</strong></td>
-                <td><strong>${q.awarded_marks}</strong> / ${q.max_marks}</td>
-                <td class="text-sm text-muted">${escapeHtml(q.comment || '—')}</td>
-              </tr>`).join('')}
-          </tbody>
-        </table>
-      </div>`;
+    if (currentDetail.exam_type === 'mcq') {
+      const mcqReview = await api.get(`/submissions/${currentDetail.submission_id}/mcq/review`);
+      const qCard = document.getElementById('question-breakdown-card');
+      qCard.innerHTML = `
+        <h3 class="card-title mb-3">MCQ Answer Review (✓ ${mcqReview.correct_count} • ✗ ${mcqReview.wrong_count} • — ${mcqReview.unanswered_count})</h3>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>#</th><th>Question</th><th>Yours / Correct</th><th>Marks</th></tr></thead>
+            <tbody>
+              ${mcqReview.review.map((r) => `
+                <tr>
+                  <td><strong>Q${r.question_number}</strong></td>
+                  <td class="text-sm">${escapeHtml(r.question_text)}${r.explanation ? `<div class="text-muted"><em>${escapeHtml(r.explanation)}</em></div>` : ''}</td>
+                  <td><span class="badge ${r.is_correct ? 'badge-success' : (r.selected_option ? 'badge-danger' : 'badge-neutral')}">${escapeHtml(r.selected_option || 'Skip')} / ${escapeHtml(r.correct_option)}</span></td>
+                  <td><strong>${r.marks_awarded}</strong></td>
+                </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>`;
+      if (window.renderMathInElement) {
+        try { renderMathInElement(qCard, { delimiters: [{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}], throwOnError: false }); } catch {}
+      }
+    } else {
+      document.getElementById('question-breakdown-card').innerHTML = `
+        <h3 class="card-title mb-3">Question-Wise Marks</h3>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Question</th><th>Marks</th><th>Teacher Comment</th></tr></thead>
+            <tbody>
+              ${currentDetail.question_evaluations.map((q) => `
+                <tr>
+                  <td><strong>${escapeHtml(q.label)}</strong></td>
+                  <td><strong>${q.awarded_marks}</strong> / ${q.max_marks}</td>
+                  <td class="text-sm text-muted">${escapeHtml(q.comment || '—')}</td>
+                </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>`;
+    }
 
     document.getElementById('teacher-feedback-card').innerHTML = `
       <h3 class="card-title mb-3">Teacher Feedback</h3>

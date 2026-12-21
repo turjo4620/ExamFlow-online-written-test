@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session, joinedload, selectinload
 from app.core.dependencies import require_roles
 from app.database.session import get_db
 from app.models.models import (
+    Exam,
     QuestionEvaluation,
     Result,
     Submission,
@@ -34,7 +35,7 @@ def list_student_results(
     results = (
         db.query(Result)
         .join(Submission, Result.submission_id == Submission.id)
-        .options(joinedload(Result.submission).joinedload(Submission.exam))
+        .options(joinedload(Result.submission).joinedload(Submission.exam).joinedload(Exam.solution_paper))
         .filter(
             Submission.student_id == student.id,
             Result.is_published.is_(True),
@@ -56,6 +57,8 @@ def list_student_results(
             grade=r.grade,
             show_annotated_sheets=r.show_annotated_sheets,
             published_at=r.published_at,
+            exam_type=r.submission.exam.exam_type or 'written',
+            has_solution_paper=r.submission.exam.solution_paper is not None,
         )
         for r in results
     ]
@@ -74,7 +77,7 @@ def get_student_result_detail(
     res = (
         db.query(Result)
         .options(
-            joinedload(Result.submission).joinedload(Submission.exam),
+            joinedload(Result.submission).joinedload(Submission.exam).joinedload(Exam.solution_paper),
             joinedload(Result.submission).selectinload(Submission.images),
             joinedload(Result.submission).selectinload(Submission.annotations),
             joinedload(Result.submission)
@@ -129,6 +132,8 @@ def get_student_result_detail(
         grade=res.grade,
         show_annotated_sheets=res.show_annotated_sheets,
         published_at=res.published_at,
+        exam_type=sub.exam.exam_type or 'written',
+        has_solution_paper=sub.exam.solution_paper is not None,
         overall_comments=res.overall_comments,
         strengths=res.strengths,
         areas_for_improvement=res.areas_for_improvement,

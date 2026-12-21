@@ -99,6 +99,10 @@ def _build_workspace_out(sub: Submission) -> EvaluationWorkspaceOut:
         student_id_number=sub.student.student_profile.student_id_number
         if sub.student and sub.student.student_profile
         else None,
+        student_phone=sub.student.student_profile.phone
+        if sub.student and sub.student.student_profile
+        else None,
+        result_id=res.id if res else None,
         status=sub.status,
         submitted_at=sub.submitted_at,
         images=[AnswerImageOut.model_validate(i) for i in sub.images],

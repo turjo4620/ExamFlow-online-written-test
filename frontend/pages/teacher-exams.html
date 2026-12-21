@@ -42,6 +42,17 @@
             <div class="form-group"><label class="form-label">Academic Year *</label><input class="form-control" id="ex-year" required placeholder="2026"/></div>
           </div>
           <div class="form-row">
+            <div class="form-group"><label class="form-label">Exam Type *</label>
+              <select class="form-control" id="ex-type">
+                <option value="written">Written Exam (PDF + Handwritten Upload)</option>
+                <option value="mcq">MCQ Exam (Excel/CSV Auto-Graded)</option>
+              </select>
+            </div>
+            <div class="form-group" id="ex-neg-wrap"><label class="form-label">Default Negative Marks (MCQ)</label>
+              <input class="form-control" type="number" step="0.05" min="0" id="ex-neg-marks" value="0.25" placeholder="0.25"/>
+            </div>
+          </div>
+          <div class="form-row">
             <div class="form-group"><label class="form-label">Section</label><input class="form-control" id="ex-section" placeholder="A"/></div>
             <div class="form-group"><label class="form-label">Status</label>
               <select class="form-control" id="ex-status">
@@ -78,7 +89,7 @@
         <button class="btn btn-outline btn-sm" onclick="closeModal('paper-modal')">✕</button>
       </div>
       <div class="modal-body">
-        <div class="mb-4" style="padding:14px;background:var(--surface-alt);border-radius:8px;">
+        <div id="written-qp-section" class="mb-4" style="padding:14px;background:var(--surface-alt);border-radius:8px;">
           <h4 style="margin:0 0 8px;">1. Question Paper File (PDF / JPG / PNG)</h4>
           <div id="current-paper-info" class="text-sm text-muted mb-3"></div>
           <div class="flex gap-2 items-center" style="flex-wrap:wrap;">
@@ -89,9 +100,20 @@
           </div>
         </div>
 
-        <div>
+        <div class="mb-4" style="padding:14px;background:var(--surface-alt);border-radius:8px;border:1px dashed var(--primary);">
+          <h4 style="margin:0 0 6px;">📘 Official Solution PDF (Unlocks for Student Right After Submit)</h4>
+          <div id="current-sol-info" class="text-sm text-muted mb-3"></div>
+          <div class="flex gap-2 items-center" style="flex-wrap:wrap;">
+            <input type="file" id="sol-file-input" accept=".pdf,image/jpeg,image/png"/>
+            <button class="btn btn-success btn-sm" id="sol-upload-btn">Upload / Replace Solution</button>
+            <button class="btn btn-outline btn-sm" id="sol-preview-btn" style="display:none;">Preview Solution</button>
+            <button class="btn btn-danger btn-sm" id="sol-remove-btn" style="display:none;">Remove Solution</button>
+          </div>
+        </div>
+
+        <div id="written-scheme-section">
           <div class="flex justify-between items-center mb-3" style="flex-wrap:wrap;gap:8px;">
-            <h4 style="margin:0;">2. Question-Wise Marking Scheme</h4>
+            <h4 style="margin:0;">2. Question-Wise Marking Scheme (Written)</h4>
             <div class="flex gap-2 items-center" style="flex-wrap:wrap;">
               <button class="btn btn-primary btn-sm" id="auto-extract-btn" style="display:none;">✨ Auto-Extract from PDF</button>
               <input class="form-control" type="number" id="quick-slot-count" min="1" max="50" value="5" style="width:68px;padding:5px 8px;" title="Number of questions"/>
@@ -101,6 +123,21 @@
           </div>
           <div id="q-scheme-rows"></div>
           <button class="btn btn-success btn-sm mt-3" id="save-q-scheme-btn">Save Marking Scheme</button>
+        </div>
+
+        <div id="mcq-import-section" style="display:none;">
+          <div class="flex justify-between items-center mb-3" style="flex-wrap:wrap;gap:8px;">
+            <h4 style="margin:0;">2. MCQ Questions — Bulk Import (.xlsx / .csv)</h4>
+            <button class="btn btn-outline btn-sm" id="mcq-template-btn">📥 Download Excel Template (.xlsx)</button>
+          </div>
+          <div class="text-sm text-muted mb-3">
+            Columns: <code>question, option_a, option_b, option_c, option_d, correct_option (A/B/C/D), marks, negative_marks, explanation</code>
+          </div>
+          <div class="flex gap-2 items-center mb-3" style="flex-wrap:wrap;">
+            <input type="file" id="mcq-file-input" accept=".xlsx,.csv"/>
+            <button class="btn btn-primary btn-sm" id="mcq-import-btn">Upload & Import MCQs</button>
+          </div>
+          <div id="mcq-preview-list" style="max-height:280px;overflow:auto;"></div>
         </div>
       </div>
     </div>

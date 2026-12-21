@@ -164,6 +164,8 @@ class Exam(Base):
     start_time: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
     end_time: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
     instructions: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    exam_type: Mapped[str] = mapped_column(String(20), default="written", nullable=False)
+    default_negative_marks: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
     status: Mapped[ExamStatus] = mapped_column(
         Enum(ExamStatus, name="exam_status_enum", native_enum=False),
         default=ExamStatus.DRAFT,
@@ -178,6 +180,14 @@ class Exam(Base):
     teacher: Mapped["User"] = relationship(back_populates="created_exams")
     question_paper: Mapped[Optional["QuestionPaper"]] = relationship(
         back_populates="exam", uselist=False, cascade="all, delete-orphan"
+    )
+    solution_paper: Mapped[Optional["SolutionPaper"]] = relationship(
+        back_populates="exam", uselist=False, cascade="all, delete-orphan"
+    )
+    mcq_questions: Mapped[List["McqQuestion"]] = relationship(
+        back_populates="exam",
+        cascade="all, delete-orphan",
+        order_by="McqQuestion.question_number",
     )
     questions: Mapped[List["ExamQuestion"]] = relationship(
         back_populates="exam",
@@ -205,6 +215,72 @@ class QuestionPaper(Base):
     uploaded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
     exam: Mapped["Exam"] = relationship(back_populates="question_paper")
+
+
+class SolutionPaper(Base):
+    __tablename__ = "solution_papers"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    exam_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("exams.id", ondelete="CASCADE"), unique=True, nullable=False
+    )
+    original_filename: Mapped[str] = mapped_column(String(255), nullable=False)
+    stored_filename: Mapped[str] = mapped_column(String(255), unique=True, nullable=False)
+    file_path: Mapped[str] = mapped_column(String(512), nullable=False)
+    content_type: Mapped[str] = mapped_column(String(100), nullable=False)
+    file_size_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
+    file_data: Mapped[Optional[bytes]] = mapped_column(LargeBinary, nullable=True, deferred=True)
+    uploaded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+    exam: Mapped["Exam"] = relationship(back_populates="solution_paper")
+
+
+class McqQuestion(Base):
+    __tablename__ = "mcq_questions"
+    __table_args__ = (
+        UniqueConstraint("exam_id", "question_number", name="uq_mcq_exam_qnum"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    exam_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("exams.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    question_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    question_text: Mapped[str] = mapped_column(Text, nullable=False)
+    option_a: Mapped[str] = mapped_column(Text, nullable=False)
+    option_b: Mapped[str] = mapped_column(Text, nullable=False)
+    option_c: Mapped[str] = mapped_column(Text, nullable=False)
+    option_d: Mapped[str] = mapped_column(Text, nullable=False)
+    correct_option: Mapped[str] = mapped_column(String(1), nullable=False)
+    marks: Mapped[float] = mapped_column(Float, nullable=False, default=1.0)
+    negative_marks: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    explanation: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+
+    exam: Mapped["Exam"] = relationship(back_populates="mcq_questions")
+    responses: Mapped[List["McqResponse"]] = relationship(
+        back_populates="mcq_question", cascade="all, delete-orphan"
+    )
+
+
+class McqResponse(Base):
+    __tablename__ = "mcq_responses"
+    __table_args__ = (
+        UniqueConstraint("submission_id", "mcq_question_id", name="uq_mcq_resp_sub_q"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    submission_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("submissions.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    mcq_question_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("mcq_questions.id", ondelete="CASCADE"), nullable=False
+    )
+    selected_option: Mapped[Optional[str]] = mapped_column(String(1), nullable=True)
+    is_correct: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    marks_awarded: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+
+    submission: Mapped["Submission"] = relationship(back_populates="mcq_responses")
+    mcq_question: Mapped["McqQuestion"] = relationship(back_populates="responses")
 
 
 class ExamQuestion(Base):
@@ -274,6 +350,9 @@ class Submission(Base):
     )
     result: Mapped[Optional["Result"]] = relationship(
         back_populates="submission", uselist=False, cascade="all, delete-orphan"
+    )
+    mcq_responses: Mapped[List["McqResponse"]] = relationship(
+        back_populates="submission", cascade="all, delete-orphan"
     )
 
 

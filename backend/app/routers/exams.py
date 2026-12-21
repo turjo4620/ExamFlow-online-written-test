@@ -13,6 +13,7 @@ from app.models.models import (
     ExamStatus,
     NotificationType,
     QuestionPaper,
+    SolutionPaper,
     Submission,
     SubmissionStatus,
     User,
@@ -88,10 +89,17 @@ def _serialize_exam(exam: Exam, current_user: User, db: Session) -> ExamOut:
         instructions=exam.instructions,
         status=exam.status,
         time_phase=_compute_time_phase(exam),
+        exam_type=exam.exam_type or "written",
+        default_negative_marks=exam.default_negative_marks or 0.0,
         has_question_paper=exam.question_paper is not None,
         question_paper=QuestionPaperOut.model_validate(exam.question_paper)
         if exam.question_paper
         else None,
+        has_solution_paper=exam.solution_paper is not None,
+        solution_paper=QuestionPaperOut.model_validate(exam.solution_paper)
+        if exam.solution_paper
+        else None,
+        mcq_count=len(exam.mcq_questions) if exam.mcq_questions is not None else 0,
         questions=[ExamQuestionOut.model_validate(q) for q in exam.questions],
         submission_count=sub_count,
         my_submission_id=my_sub.id if my_sub else None,
@@ -107,7 +115,9 @@ def _get_exam_or_404(db: Session, exam_id: int) -> Exam:
         .options(
             joinedload(Exam.teacher),
             joinedload(Exam.question_paper),
+            joinedload(Exam.solution_paper),
             selectinload(Exam.questions),
+            selectinload(Exam.mcq_questions),
         )
         .filter(Exam.id == exam_id)
         .first()
@@ -147,6 +157,8 @@ def create_exam(
         start_time=ensure_utc(payload.start_time),
         end_time=ensure_utc(payload.end_time),
         instructions=payload.instructions.strip() if payload.instructions else None,
+        exam_type=payload.exam_type,
+        default_negative_marks=payload.default_negative_marks,
         status=payload.status,
     )
     db.add(exam)
@@ -568,6 +580,103 @@ def delete_question_paper(
     db.delete(exam.question_paper)
     db.commit()
     return {"message": "Question paper removed."}
+
+
+@router.post("/{exam_id}/solution-paper", response_model=QuestionPaperOut)
+async def upload_solution_paper(
+    exam_id: int,
+    file: UploadFile = File(...),
+    current_user: User = Depends(require_roles(UserRole.TEACHER, UserRole.SUPER_ADMIN)),
+    db: Session = Depends(get_db),
+):
+    """Upload or replace the official solution PDF/image (unlocked for students right after submission)."""
+    exam = _get_exam_or_404(db, exam_id)
+    _assert_exam_owner_or_admin(exam, current_user)
+    meta = await save_question_paper_file(exam.id, file)
+
+    if exam.solution_paper:
+        delete_stored_file(exam.solution_paper.file_path)
+        sp = exam.solution_paper
+        sp.original_filename = meta["original_filename"]
+        sp.stored_filename = meta["stored_filename"]
+        sp.file_path = meta["file_path"]
+        sp.content_type = meta["content_type"]
+        sp.file_size_bytes = meta["file_size_bytes"]
+        sp.file_data = meta["file_data"]
+        sp.uploaded_at = utc_now()
+    else:
+        sp = SolutionPaper(exam_id=exam.id, **meta)
+        db.add(sp)
+
+    log_activity(
+        db,
+        action="solution_paper_uploaded",
+        user_id=current_user.id,
+        entity_type="exam",
+        entity_id=exam.id,
+        details=f"Uploaded solution paper '{meta['original_filename']}'.",
+    )
+    db.commit()
+    db.refresh(sp)
+    return QuestionPaperOut.model_validate(sp)
+
+
+@router.get("/{exam_id}/solution-paper/file")
+def download_solution_paper_file(
+    exam_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Stream official solution PDF/Image. Strictly locked for students until they finalize submission."""
+    exam = _get_exam_or_404(db, exam_id)
+    if current_user.role == UserRole.STUDENT:
+        sub = (
+            db.query(Submission)
+            .filter(
+                Submission.exam_id == exam.id,
+                Submission.student_id == current_user.id,
+            )
+            .first()
+        )
+        if not sub or sub.status == SubmissionStatus.IN_PROGRESS:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Solution paper is locked until you finalize your exam submission.",
+            )
+    elif current_user.role == UserRole.TEACHER and exam.teacher_id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized.")
+
+    if not exam.solution_paper:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No solution paper uploaded.")
+
+    if exam.solution_paper.file_data:
+        return Response(
+            content=exam.solution_paper.file_data,
+            media_type=exam.solution_paper.content_type,
+            headers={"Content-Disposition": f'inline; filename="{exam.solution_paper.original_filename}"'},
+        )
+    file_path = get_verified_file_path(exam.solution_paper.file_path)
+    return FileResponse(
+        path=str(file_path),
+        media_type=exam.solution_paper.content_type,
+        filename=exam.solution_paper.original_filename,
+    )
+
+
+@router.delete("/{exam_id}/solution-paper")
+def delete_solution_paper(
+    exam_id: int,
+    current_user: User = Depends(require_roles(UserRole.TEACHER, UserRole.SUPER_ADMIN)),
+    db: Session = Depends(get_db),
+):
+    exam = _get_exam_or_404(db, exam_id)
+    _assert_exam_owner_or_admin(exam, current_user)
+    if not exam.solution_paper:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No solution paper to remove.")
+    delete_stored_file(exam.solution_paper.file_path)
+    db.delete(exam.solution_paper)
+    db.commit()
+    return {"message": "Solution paper removed."}
 
 
 @router.get("/{exam_id}/participants", response_model=List[SubmissionOut])

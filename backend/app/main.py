@@ -7,7 +7,7 @@ from fastapi.responses import JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.core.config import settings
-from app.routers import admin, auth, evaluation, exams, notifications, results, submissions
+from app.routers import admin, auth, evaluation, exams, mcq, notifications, results, submissions
 
 logger = logging.getLogger(__name__)
 
@@ -57,6 +57,7 @@ api_prefix = settings.API_V1_PREFIX
 app.include_router(auth.router, prefix=api_prefix)
 app.include_router(admin.router, prefix=api_prefix)
 app.include_router(exams.router, prefix=api_prefix)
+app.include_router(mcq.router, prefix=api_prefix)
 app.include_router(submissions.router, prefix=api_prefix)
 app.include_router(evaluation.router, prefix=api_prefix)
 app.include_router(results.router, prefix=api_prefix)

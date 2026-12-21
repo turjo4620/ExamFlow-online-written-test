@@ -214,6 +214,7 @@ function bindToolbarEvents() {
   document.getElementById('save-ann-btn').onclick = () => saveCurrentPageAnnotation(false);
   document.getElementById('save-draft-btn').onclick = () => saveEvaluation(false);
   document.getElementById('publish-result-btn').onclick = publishResult;
+  document.getElementById('whatsapp-share-btn').onclick = shareResultOnWhatsApp;
 }
 
 function getNormalizedPos(evt, canvas) {
@@ -414,4 +415,39 @@ async function publishResult() {
   } catch (err) {
     showToast(err.message, 'error');
   }
+}
+
+
+function shareResultOnWhatsApp() {
+  if (!wsData) return;
+  let sum = 0;
+  document.querySelectorAll('.q-mark-input').forEach((inp) => {
+    const v = parseFloat(inp.value);
+    if (!isNaN(v)) sum += v;
+  });
+  const obtained = Math.round(sum * 100) / 100;
+  const max = wsData.total_max_marks || 0;
+  const pct = max > 0 ? Math.min(100, Math.round((obtained / max) * 10000) / 100) : 0;
+  const grade = computeGradeJS(pct);
+  const overall = (document.getElementById('fb-overall')?.value || wsData.overall_comments || '').trim();
+  const resultUrl = wsData.result_id
+    ? `${window.location.origin}/pages/student-results.html?result_id=${wsData.result_id}`
+    : `${window.location.origin}/pages/student-results.html`;
+
+  const lines = [
+    `*ExamFlow Result Update*`,
+    `Student: ${wsData.student_name}`,
+    `Exam: ${wsData.exam_title} (${wsData.exam_subject})`,
+    `Marks: *${obtained} / ${max}* (${pct}%, Grade: *${grade}*)`,
+  ];
+  if (overall) lines.push(`Teacher Comment: ${overall}`);
+  lines.push(`View full checked sheet & feedback: ${resultUrl}`);
+
+  const rawPhone = (wsData.student_phone || '').replace(/[^\d]/g, '');
+  let phone = rawPhone;
+  if (phone.length === 11 && phone.startsWith('01')) phone = '88' + phone;
+  const waUrl = phone
+    ? `https://wa.me/${phone}?text=${encodeURIComponent(lines.join('\n'))}`
+    : `https://wa.me/?text=${encodeURIComponent(lines.join('\n'))}`;
+  window.open(waUrl, '_blank', 'noopener');
 }

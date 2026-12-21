@@ -47,6 +47,8 @@ class ExamCreateRequest(BaseModel):
     start_time: datetime
     end_time: datetime
     instructions: Optional[str] = None
+    exam_type: str = Field(default='written', pattern='^(written|mcq)$')
+    default_negative_marks: float = Field(default=0.0, ge=0)
     status: ExamStatus = ExamStatus.DRAFT
     questions: Optional[List[ExamQuestionInput]] = None
 
@@ -75,6 +77,8 @@ class ExamUpdateRequest(BaseModel):
     start_time: Optional[datetime] = None
     end_time: Optional[datetime] = None
     instructions: Optional[str] = None
+    exam_type: Optional[str] = Field(None, pattern='^(written|mcq)$')
+    default_negative_marks: Optional[float] = Field(None, ge=0)
     status: Optional[ExamStatus] = None
 
 
@@ -101,8 +105,13 @@ class ExamOut(BaseModel):
     instructions: Optional[str] = None
     status: ExamStatus
     time_phase: str = "upcoming"  # upcoming | active | completed
+    exam_type: str = 'written'
+    default_negative_marks: float = 0.0
     has_question_paper: bool = False
     question_paper: Optional[QuestionPaperOut] = None
+    has_solution_paper: bool = False
+    solution_paper: Optional[QuestionPaperOut] = None
+    mcq_count: int = 0
     questions: List[ExamQuestionOut] = []
     submission_count: int = 0
     my_submission_id: Optional[int] = None
