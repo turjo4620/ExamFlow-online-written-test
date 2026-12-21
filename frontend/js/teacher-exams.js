@@ -65,6 +65,7 @@ async function loadExams() {
                 <td><button class="btn btn-outline btn-sm" onclick="viewParticipants(${e.id})">${e.submission_count} view</button></td>
                 <td>
                   <div class="flex gap-2" style="flex-wrap:wrap;">
+                    <a class="btn btn-primary btn-sm" href="/pages/student-exam.html?exam_id=${e.id}&preview=1" target="_blank" title="Preview how students see this exam">👁️ Student View</a>
                     <button class="btn btn-secondary btn-sm" onclick="openPaperModal(${e.id})">Paper & Qs</button>
                     <button class="btn btn-outline btn-sm" onclick="openExamModal(${e.id})">Edit</button>
                     ${e.status === 'draft' ? `<button class="btn btn-success btn-sm" onclick="setExamStatus(${e.id},'published')">Publish</button>` : ''}

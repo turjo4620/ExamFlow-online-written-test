@@ -124,3 +124,4 @@ class NotificationOut(BaseModel):
     link: Optional[str] = None
     is_read: bool
     created_at: datetime
+

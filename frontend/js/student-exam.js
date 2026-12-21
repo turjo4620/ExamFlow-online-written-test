@@ -6,13 +6,25 @@ let currentSubmission = null;
 let pdfDoc = null;
 let pdfPageNum = 1;
 let paperLoaded = false;
+let isPreviewMode = false;
+let showPreviewAnswers = false;
 let mcqQuestions = [];
 const mcqSelected = new Map();
 const objectUrlCache = new Map();
 
 document.addEventListener('DOMContentLoaded', async () => {
-  const user = await initProtectedPage(['student'], 'Examination Workspace');
+  const user = await initProtectedPage(['student', 'teacher', 'super_admin'], 'Examination Workspace');
   if (!user) return;
+  isPreviewMode = user.role !== 'student';
+  if (isPreviewMode) {
+    const backBtn = document.querySelector('a[href="/pages/student-dashboard.html"]');
+    if (backBtn) {
+      backBtn.href = '/pages/teacher-exams.html';
+      backBtn.textContent = '← Back to Manage Exams';
+    }
+    const banner = document.getElementById('teacher-preview-banner');
+    if (banner) banner.style.display = 'block';
+  }
 
   const examId = new URLSearchParams(window.location.search).get('exam_id');
   if (!examId) {
@@ -42,7 +54,10 @@ async function loadExamAndState(examId) {
     renderExamHeader();
     setupQuestionPaperToggle();
 
-    if (currentExam.my_submission_id) {
+    if (isPreviewMode) {
+      document.getElementById('start-exam-box').style.display = 'none';
+      document.getElementById('sub-status-badge').innerHTML = '<span class="badge badge-primary">👁️ Teacher Preview</span>';
+    } else if (currentExam.my_submission_id) {
       currentSubmission = await api.get(`/submissions/${currentExam.my_submission_id}`);
       document.getElementById('start-exam-box').style.display = 'none';
     } else if (currentExam.time_phase === 'active' && currentExam.status === 'published') {
@@ -231,7 +246,7 @@ async function renderSerialQuestions() {
           <div class="q-progress-wrap" style="display:none;margin-top:12px;">
             <div class="progress-bar"><div class="progress-fill q-progress-fill"></div></div>
           </div>
-        </div>` : (!currentSubmission ? '<div class="text-sm text-muted">Click "Start Examination" above to upload your answer for this question.</div>' : '')}
+        </div>` : (isPreviewMode ? '<div class="dropzone" style="padding:18px 14px;opacity:0.75;pointer-events:none;"><div style="font-weight:600;">📤 Student Answer Upload Box (Preview Only)</div><div class="text-sm text-muted">Students will upload their handwritten answer photos for this question here.</div></div>' : (!currentSubmission ? '<div class="text-sm text-muted">Click "Start Examination" above to upload your answer for this question.</div>' : ''))}
       <div class="sheet-grid q-sheets-grid" style="margin-top:14px;"></div>
     `;
 
@@ -470,7 +485,7 @@ function renderSolutionCard() {
   card.style.display = 'block';
   const statusEl = document.getElementById('solution-paper-status');
   const btn = document.getElementById('view-solution-btn');
-  const unlocked = currentSubmission && currentSubmission.status !== 'in_progress';
+  const unlocked = isPreviewMode || (currentSubmission && currentSubmission.status !== 'in_progress');
 
   if (unlocked) {
     statusEl.textContent = 'Your submission is locked — you can now view or download the official solution paper!';
@@ -515,13 +530,13 @@ async function renderMcqWorkspace() {
   const badge = document.getElementById('sub-status-badge');
   if (currentSubmission) badge.innerHTML = statusBadge(currentSubmission.status);
 
-  if (!currentSubmission) {
+  if (!currentSubmission && !isPreviewMode) {
     container.innerHTML = '';
     return;
   }
 
   // Already submitted -> show instant full MCQ review!
-  if (currentSubmission.status !== 'in_progress') {
+  if (!isPreviewMode && currentSubmission && currentSubmission.status !== 'in_progress') {
     container.innerHTML = '<div class="spinner"></div>';
     try {
       const reviewData = await api.get(`/submissions/${currentSubmission.id}/mcq/review`);
@@ -567,6 +582,7 @@ async function renderMcqWorkspace() {
                     <span><strong>${letter}.</strong> ${escapeHtml(txt)}</span>
                   </label>`).join('')}
               </div>
+              ${isPreviewMode && q.correct_option ? `<div class="preview-answer-box text-sm mt-2" style="display:${showPreviewAnswers ? 'block' : 'none'};padding:8px 12px;background:rgba(22,163,74,0.1);border-radius:6px;"><strong>✓ Correct Answer: ${escapeHtml(q.correct_option)}</strong>${q.explanation ? ` — ${escapeHtml(q.explanation)}` : ''}</div>` : ''}
             </div>`;
         }).join('')}
       </div>
@@ -574,9 +590,9 @@ async function renderMcqWorkspace() {
         <div class="flex justify-between items-center" style="flex-wrap:wrap;gap:12px;">
           <div>
             <strong id="mcq-answered-count">0 / ${mcqQuestions.length} questions answered</strong>
-            <div class="text-sm text-muted">Unanswered questions carry 0 marks (no negative marking).</div>
+            <div class="text-sm text-muted">${isPreviewMode ? 'Teacher Preview Mode — you can test clicking options, but submission is disabled.' : 'Unanswered questions carry 0 marks (no negative marking).'}</div>
           </div>
-          <button class="btn btn-success" id="mcq-submit-btn">Submit MCQ Exam & See Instant Result</button>
+          <button class="btn btn-success" id="mcq-submit-btn" ${isPreviewMode ? 'disabled' : ''}>${isPreviewMode ? 'Submit Disabled in Preview' : 'Submit MCQ Exam & See Instant Result'}</button>
         </div>
       </div>`;
 
@@ -594,7 +610,21 @@ async function renderMcqWorkspace() {
         updateMcqCounter();
       };
     });
-    document.getElementById('mcq-submit-btn').onclick = submitMcqExam;
+    if (!isPreviewMode) {
+      document.getElementById('mcq-submit-btn').onclick = submitMcqExam;
+    } else {
+      const ansBtn = document.getElementById('toggle-preview-answers-btn');
+      if (ansBtn) {
+        ansBtn.style.display = 'inline-flex';
+        ansBtn.onclick = () => {
+          showPreviewAnswers = !showPreviewAnswers;
+          ansBtn.textContent = showPreviewAnswers ? 'Hide Answer Key' : 'Show Answer Key';
+          container.querySelectorAll('.preview-answer-box').forEach((b) => {
+            b.style.display = showPreviewAnswers ? 'block' : 'none';
+          });
+        };
+      }
+    }
     renderMathSafe(container);
   } catch (err) {
     container.innerHTML = `<div class="empty-state">${escapeHtml(err.message)}</div>`;

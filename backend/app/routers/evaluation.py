@@ -429,3 +429,4 @@ def publish_result(
     )
     db.commit()
     return _build_workspace_out(_load_submission_for_eval(db, submission_id, teacher))
+
