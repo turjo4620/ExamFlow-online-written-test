@@ -183,3 +183,107 @@ def test_mcq_excel_import_negative_marking_and_instant_result(test_env):
     assert notifs.status_code == 200
     assert any("MCQ Result Ready" in n["title"] for n in notifs.json())
 
+
+
+def test_practice_exam_unlimited_retakes_and_teacher_analytics(test_env):
+    client = test_env
+    t_hdr = _login(client, "superadmin@test.com", "SuperAdmin123!")
+    s_hdr = _register_student(client, "stu_prac@test.com")
+
+    now = datetime.now(timezone.utc)
+    exam_id = client.post(
+        "/api/exams",
+        headers=t_hdr,
+        json={
+            "title": "Practice Test MCQ",
+            "subject": "Chemistry",
+            "academic_year": "2026",
+            "department": "Science",
+            "exam_type": "mcq",
+            "default_negative_marks": 0.25,
+            "total_marks": 2,
+            "duration_minutes": 20,
+            "start_time": (now - timedelta(minutes=5)).isoformat(),
+            "end_time": (now + timedelta(hours=1)).isoformat(),
+            "status": "published",
+        },
+    ).json()["id"]
+
+    wb = Workbook()
+    ws = wb.active
+    ws.append(["question", "option_a", "option_b", "option_c", "option_d", "correct_option", "marks", "negative_marks", "explanation"])
+    ws.append(["H2O molar mass?", "16", "18", "20", "22", "B", 1, 0.25, "2*1 + 16 = 18."])
+    ws.append(["pH of pure water at 25C?", "5", "6", "7", "8", "C", 1, 0.25, "Neutral pH is 7."])
+    buf = io.BytesIO()
+    wb.save(buf)
+
+    qs = client.post(
+        f"/api/exams/{exam_id}/mcq/import",
+        headers=t_hdr,
+        files={"file": ("chem.xlsx", buf.getvalue(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")},
+    ).json()
+
+    # Practice is locked BEFORE official final submission
+    r_locked = client.get(f"/api/student/practice/exams/{exam_id}/mcq/questions", headers=s_hdr)
+    assert r_locked.status_code == 403
+
+    # Official submission: 1 right, 1 wrong -> 0.75 / 2
+    sub_id = client.post(f"/api/exams/{exam_id}/submissions", headers=s_hdr).json()["id"]
+    off = client.post(
+        f"/api/submissions/{sub_id}/mcq/submit",
+        headers=s_hdr,
+        json={"answers": [
+            {"mcq_question_id": qs[0]["id"], "selected_option": "B"},
+            {"mcq_question_id": qs[1]["id"], "selected_option": "A"},
+        ]},
+    )
+    assert off.status_code == 200
+    assert off.json()["total_obtained_marks"] == 0.75
+
+    # Exam now appears automatically in Practice Exams!
+    p_exams = client.get("/api/student/practice/exams", headers=s_hdr).json()
+    assert len(p_exams) == 1
+    assert p_exams[0]["exam_id"] == exam_id
+    assert p_exams[0]["official_obtained_marks"] == 0.75
+
+    # Practice Attempt #1: 1 right, 1 skipped -> 1.0 / 2
+    p1 = client.post(
+        f"/api/student/practice/exams/{exam_id}/mcq/submit",
+        headers=s_hdr,
+        json={"answers": [
+            {"mcq_question_id": qs[0]["id"], "selected_option": "B"},
+            {"mcq_question_id": qs[1]["id"], "selected_option": None},
+        ]},
+    )
+    assert p1.status_code == 200
+    assert p1.json()["attempt_number"] == 1
+    assert p1.json()["total_obtained_marks"] == 1.0
+
+    # Practice Attempt #2: 2 right -> 2.0 / 2
+    p2 = client.post(
+        f"/api/student/practice/exams/{exam_id}/mcq/submit",
+        headers=s_hdr,
+        json={"answers": [
+            {"mcq_question_id": qs[0]["id"], "selected_option": "B"},
+            {"mcq_question_id": qs[1]["id"], "selected_option": "C"},
+        ]},
+    )
+    assert p2.status_code == 200
+    assert p2.json()["attempt_number"] == 2
+    assert p2.json()["total_obtained_marks"] == 2.0
+
+    # Official score MUST remain unchanged at 0.75!
+    official_list = client.get("/api/student/results", headers=s_hdr).json()
+    assert official_list[0]["total_obtained_marks"] == 0.75
+
+    # Teacher Practice Analytics Dashboard sees 2 attempts, best=2.0, latest=2.0, avg=1.5
+    analytics = client.get(f"/api/teacher/practice/analytics?exam_id={exam_id}", headers=t_hdr)
+    assert analytics.status_code == 200
+    a_data = analytics.json()
+    assert a_data["total_practice_attempts"] == 2
+    assert a_data["unique_students_practicing"] == 1
+    summary = a_data["summaries"][0]
+    assert summary["attempt_count"] == 2
+    assert summary["official_marks"] == 0.75
+    assert summary["best_marks"] == 2.0
+    assert summary["average_marks"] == 1.5

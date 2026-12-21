@@ -504,3 +504,33 @@ class ActivityLog(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False, index=True)
 
     user: Mapped[Optional["User"]] = relationship(back_populates="activity_logs")
+
+
+class PracticeAttempt(Base):
+    __tablename__ = "practice_attempts"
+    __table_args__ = (
+        Index("ix_practice_attempts_student_exam", "student_id", "exam_id"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    exam_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("exams.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    student_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    attempt_number: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    exam_type: Mapped[str] = mapped_column(String(20), nullable=False, default="mcq")
+    total_questions: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    correct_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    wrong_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    unanswered_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    total_obtained_marks: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    total_max_marks: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    percentage: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    grade: Mapped[Optional[str]] = mapped_column(String(16), nullable=True)
+    notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    submitted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+    exam: Mapped["Exam"] = relationship()
+    student: Mapped["User"] = relationship()

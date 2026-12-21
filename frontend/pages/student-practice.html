@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Practice Exams — ExamFlow</title>
+  <link rel="stylesheet" href="/css/styles.css"/>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css"/>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="app-sidebar"></aside>
+    <div class="main-area">
+      <header class="topbar" id="app-topbar"></header>
+      <main class="content" style="max-width:1100px;">
+        <div class="card mb-4">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" style="margin:0 0 4px;">🔁 Practice Exams (Unlimited Retakes)</h2>
+              <div class="text-sm text-muted">Every live exam you complete automatically moves here. Practice as many times as you want without changing your official live score.</div>
+            </div>
+          </div>
+          <div id="practice-exams-wrap"><div class="spinner"></div></div>
+        </div>
+
+        <div id="practice-runner-section" style="display:none;" class="mb-4"></div>
+
+        <div class="card">
+          <h3 class="card-title mb-3">My Practice Attempt History</h3>
+          <div id="practice-history-wrap"><div class="spinner"></div></div>
+        </div>
+      </main>
+    </div>
+  </div>
+  <script src="/js/api.js"></script>
+  <script src="/js/ui.js"></script>
+  <script src="/js/student-practice.js"></script>
+</body>
+</html>

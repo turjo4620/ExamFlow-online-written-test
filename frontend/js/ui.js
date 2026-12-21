@@ -117,6 +117,7 @@ function renderAppChrome(user, pageTitle) {
   const navMap = {
     student: [
       { label: 'Dashboard', href: '/pages/student-dashboard.html', icon: '📊' },
+      { label: 'Practice Exams', href: '/pages/student-practice.html', icon: '🔁' },
       { label: 'Published Results', href: '/pages/student-results.html', icon: '🎓' },
       { label: 'My Profile', href: '/pages/profile.html', icon: '👤' },
     ],
@@ -124,12 +125,14 @@ function renderAppChrome(user, pageTitle) {
       { label: 'Dashboard', href: '/pages/teacher-dashboard.html', icon: '📊' },
       { label: 'Examinations', href: '/pages/teacher-exams.html', icon: '📝' },
       { label: 'Submissions & Grading', href: '/pages/teacher-submissions.html', icon: '✍️' },
+      { label: 'Practice Analytics', href: '/pages/teacher-practice.html', icon: '📈' },
       { label: 'My Profile', href: '/pages/profile.html', icon: '👤' },
     ],
     super_admin: [
       { label: 'Admin Dashboard', href: '/pages/admin-dashboard.html', icon: '🛡️' },
       { label: 'All Examinations', href: '/pages/teacher-exams.html', icon: '📝' },
       { label: 'All Submissions', href: '/pages/teacher-submissions.html', icon: '📂' },
+      { label: 'Practice Analytics', href: '/pages/teacher-practice.html', icon: '📈' },
       { label: 'My Profile', href: '/pages/profile.html', icon: '👤' },
     ],
   };

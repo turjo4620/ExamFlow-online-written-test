@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Practice Exam Analytics — ExamFlow</title>
+  <link rel="stylesheet" href="/css/styles.css"/>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="app-sidebar"></aside>
+    <div class="main-area">
+      <header class="topbar" id="app-topbar"></header>
+      <main class="content">
+        <div class="stats-grid mb-4" id="practice-stats-grid"></div>
+
+        <div class="card mb-4">
+          <div class="card-header">
+            <h2 class="card-title">Student-Wise Practice Summary</h2>
+            <select class="form-control" id="practice-exam-filter" style="max-width:260px;">
+              <option value="">All Exams</option>
+            </select>
+          </div>
+          <div id="practice-summary-wrap"><div class="spinner"></div></div>
+        </div>
+
+        <div class="card">
+          <h3 class="card-title mb-3">Full Practice Attempt Log</h3>
+          <div id="practice-attempts-wrap"><div class="spinner"></div></div>
+        </div>
+      </main>
+    </div>
+  </div>
+  <script src="/js/api.js"></script>
+  <script src="/js/ui.js"></script>
+  <script src="/js/teacher-practice.js"></script>
+</body>
+</html>
