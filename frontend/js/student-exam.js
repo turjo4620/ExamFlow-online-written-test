@@ -7,7 +7,6 @@ let pdfDoc = null;
 let pdfPageNum = 1;
 let paperLoaded = false;
 let isPreviewMode = false;
-let showPreviewAnswers = false;
 let mcqQuestions = [];
 const mcqSelected = new Map();
 const objectUrlCache = new Map();
@@ -488,11 +487,14 @@ function renderSolutionCard() {
   const unlocked = isPreviewMode || (currentSubmission && currentSubmission.status !== 'in_progress');
 
   if (unlocked) {
-    statusEl.textContent = 'Your submission is locked — you can now view or download the official solution paper!';
+    statusEl.textContent = isPreviewMode
+      ? 'Teacher preview: Official Solution PDF is attached and will unlock for students ONLY after final submission.'
+      : '✅ Submission locked! Click below to view or download the official Answer / Solution PDF.';
     btn.style.display = 'inline-flex';
+    btn.textContent = '📘 Show Answer / Solution PDF';
     btn.onclick = openSolutionPaper;
   } else {
-    statusEl.textContent = '🔒 Locked during the exam. This solution PDF will unlock immediately after you submit.';
+    statusEl.textContent = '🔒 Locked during the exam. This Answer / Solution PDF will unlock immediately after your final submission.';
     btn.style.display = 'none';
   }
 }
@@ -519,7 +521,7 @@ async function openSolutionPaper() {
     btn.textContent = '📘 Solution Loaded';
   } catch (err) {
     showToast(err.message, 'error');
-    btn.textContent = '📘 View Solution PDF';
+    btn.textContent = '📘 Show Answer / Solution PDF';
   } finally {
     btn.disabled = false;
   }
@@ -572,7 +574,7 @@ async function renderMcqWorkspace() {
                   <span class="badge badge-primary" style="margin-right:8px;">Q${q.question_number}</span>
                   <span class="text-sm text-muted">+${q.marks} mark${q.marks === 1 ? '' : 's'}${q.negative_marks > 0 ? ` • −${q.negative_marks} negative` : ''}</span>
                 </div>
-                <button type="button" class="btn btn-outline btn-sm mcq-clear-btn" data-qid="${q.id}" style="padding:3px 9px;font-size:0.78rem;">Clear</button>
+                <span class="badge badge-neutral mcq-lock-badge" id="mcq-lock-${q.id}">Select Once (Locks)</span>
               </div>
               <div class="mb-3" style="font-size:1rem;font-weight:600;white-space:pre-wrap;">${escapeHtml(q.question_text)}</div>
               <div style="display:grid;gap:8px;">
@@ -582,7 +584,6 @@ async function renderMcqWorkspace() {
                     <span><strong>${letter}.</strong> ${escapeHtml(txt)}</span>
                   </label>`).join('')}
               </div>
-              ${isPreviewMode && q.correct_option ? `<div class="preview-answer-box text-sm mt-2" style="display:${showPreviewAnswers ? 'block' : 'none'};padding:8px 12px;background:rgba(22,163,74,0.1);border-radius:6px;"><strong>✓ Correct Answer: ${escapeHtml(q.correct_option)}</strong>${q.explanation ? ` — ${escapeHtml(q.explanation)}` : ''}</div>` : ''}
             </div>`;
         }).join('')}
       </div>
@@ -598,32 +599,34 @@ async function renderMcqWorkspace() {
 
     container.querySelectorAll('input[type="radio"]').forEach((radio) => {
       radio.onchange = () => {
-        mcqSelected.set(Number(radio.dataset.qid), radio.value);
-        updateMcqCounter();
-      };
-    });
-    container.querySelectorAll('.mcq-clear-btn').forEach((btn) => {
-      btn.onclick = () => {
-        const qid = Number(btn.dataset.qid);
-        mcqSelected.delete(qid);
-        container.querySelectorAll(`input[name="mcq_q_${qid}"]`).forEach((r) => { r.checked = false; });
+        const qid = Number(radio.dataset.qid);
+        if (mcqSelected.has(qid)) return;
+        mcqSelected.set(qid, radio.value);
+        // Immediately lock all options for this question — cannot change or clear once selected
+        const allRadios = container.querySelectorAll(`input[name="mcq_q_${qid}"]`);
+        allRadios.forEach((r) => {
+          r.disabled = true;
+          const lbl = r.closest('.mcq-opt-label');
+          if (lbl) {
+            lbl.style.cursor = 'not-allowed';
+            if (r.checked) {
+              lbl.style.borderColor = 'var(--primary)';
+              lbl.style.background = 'rgba(79,70,229,0.10)';
+            } else {
+              lbl.style.opacity = '0.55';
+            }
+          }
+        });
+        const lockBadge = document.getElementById(`mcq-lock-${qid}`);
+        if (lockBadge) {
+          lockBadge.className = 'badge badge-success mcq-lock-badge';
+          lockBadge.textContent = `🔒 Locked (${radio.value})`;
+        }
         updateMcqCounter();
       };
     });
     if (!isPreviewMode) {
       document.getElementById('mcq-submit-btn').onclick = submitMcqExam;
-    } else {
-      const ansBtn = document.getElementById('toggle-preview-answers-btn');
-      if (ansBtn) {
-        ansBtn.style.display = 'inline-flex';
-        ansBtn.onclick = () => {
-          showPreviewAnswers = !showPreviewAnswers;
-          ansBtn.textContent = showPreviewAnswers ? 'Hide Answer Key' : 'Show Answer Key';
-          container.querySelectorAll('.preview-answer-box').forEach((b) => {
-            b.style.display = showPreviewAnswers ? 'block' : 'none';
-          });
-        };
-      }
     }
     renderMathSafe(container);
   } catch (err) {
@@ -666,52 +669,82 @@ async function submitMcqExam() {
 }
 
 function renderMcqReview(container, data) {
+  const solBtnHtml = data.has_solution_paper
+    ? `<button class="btn btn-success btn-sm" id="mcq-view-sol-pdf-btn">📘 Show Answer / Solution PDF</button>`
+    : '';
+
   container.innerHTML = `
     <div class="card mb-4" style="border-left:4px solid var(--primary);">
       <div class="flex justify-between items-center" style="flex-wrap:wrap;gap:14px;">
         <div>
-          <h3 class="card-title" style="margin:0 0 6px;">🎯 Instant MCQ Result</h3>
+          <h3 class="card-title" style="margin:0 0 6px;">🎯 Final Submission Complete — MCQ Result</h3>
           <div class="flex gap-2" style="flex-wrap:wrap;">
             <span class="badge badge-success">✓ Correct: ${data.correct_count}</span>
             <span class="badge badge-danger">✗ Wrong: ${data.wrong_count}</span>
             <span class="badge badge-neutral">— Skipped: ${data.unanswered_count}</span>
           </div>
+          <div class="text-sm text-muted mt-2">This attempt is permanently locked. You cannot retake this exam with the same account.</div>
         </div>
         <div style="text-align:right;">
           <div style="font-size:1.7rem;font-weight:800;color:var(--primary);">${data.total_obtained_marks} / ${data.total_max_marks}</div>
           <div class="text-sm text-muted">${data.percentage}% • Grade ${escapeHtml(data.grade)}</div>
         </div>
       </div>
+      <div class="flex gap-2 mt-3" style="flex-wrap:wrap;">
+        <button class="btn btn-primary btn-sm" id="mcq-show-answer-key-btn">🔑 Show Answer Key</button>
+        ${solBtnHtml}
+      </div>
     </div>
-    ${data.review.map((r) => {
-      const borderCol = r.selected_option === null ? 'var(--border)' : (r.is_correct ? '#16a34a' : '#dc2626');
-      const statusTxt = r.selected_option === null
-        ? '<span class="badge badge-neutral">Skipped (0)</span>'
-        : (r.is_correct
-          ? `<span class="badge badge-success">Correct (+${r.marks_awarded})</span>`
-          : `<span class="badge badge-danger">Wrong (${r.marks_awarded})</span>`);
-      const opts = [['A', r.option_a], ['B', r.option_b], ['C', r.option_c], ['D', r.option_d]];
-      return `
-        <div class="card mb-3" style="border-left:4px solid ${borderCol};">
-          <div class="flex justify-between items-center mb-2">
-            <strong>Q${r.question_number}. ${escapeHtml(r.question_text)}</strong>
-            ${statusTxt}
-          </div>
-          <div class="text-sm" style="display:grid;gap:4px;">
-            ${opts.map(([l, t]) => {
-              const isCorr = l === r.correct_option;
-              const isSel = l === r.selected_option;
-              const bg = isCorr ? 'rgba(22,163,74,0.12)' : (isSel ? 'rgba(220,38,38,0.1)' : 'transparent');
-              return `<div style="padding:5px 8px;border-radius:6px;background:${bg};">
-                <strong>${l}.</strong> ${escapeHtml(t)}
-                ${isCorr ? ' <strong style="color:#16a34a;">✓ Correct Answer</strong>' : ''}
-                ${isSel && !isCorr ? ' <strong style="color:#dc2626;">✗ Your Answer</strong>' : ''}
-              </div>`;
-            }).join('')}
-          </div>
-          ${r.explanation ? `<div class="text-sm mt-2" style="padding:8px 10px;background:var(--surface-alt);border-radius:6px;"><strong>Explanation:</strong> ${escapeHtml(r.explanation)}</div>` : ''}
-        </div>`;
-    }).join('')}
+    <div id="mcq-answer-key-panel" style="display:none;">
+      ${data.review.map((r) => {
+        const borderCol = r.selected_option === null ? 'var(--border)' : (r.is_correct ? '#16a34a' : '#dc2626');
+        const statusTxt = r.selected_option === null
+          ? '<span class="badge badge-neutral">Skipped (0)</span>'
+          : (r.is_correct
+            ? `<span class="badge badge-success">Correct (+${r.marks_awarded})</span>`
+            : `<span class="badge badge-danger">Wrong (${r.marks_awarded})</span>`);
+        const opts = [['A', r.option_a], ['B', r.option_b], ['C', r.option_c], ['D', r.option_d]];
+        return `
+          <div class="card mb-3" style="border-left:4px solid ${borderCol};">
+            <div class="flex justify-between items-center mb-2">
+              <strong>Q${r.question_number}. ${escapeHtml(r.question_text)}</strong>
+              ${statusTxt}
+            </div>
+            <div class="text-sm" style="display:grid;gap:4px;">
+              ${opts.map(([l, t]) => {
+                const isCorr = l === r.correct_option;
+                const isSel = l === r.selected_option;
+                const bg = isCorr ? 'rgba(22,163,74,0.12)' : (isSel ? 'rgba(220,38,38,0.1)' : 'transparent');
+                return `<div style="padding:5px 8px;border-radius:6px;background:${bg};">
+                  <strong>${l}.</strong> ${escapeHtml(t)}
+                  ${isCorr ? ' <strong style="color:#16a34a;">✓ Correct Answer</strong>' : ''}
+                  ${isSel && !isCorr ? ' <strong style="color:#dc2626;">✗ Your Answer</strong>' : ''}
+                </div>`;
+              }).join('')}
+            </div>
+            ${r.explanation ? `<div class="text-sm mt-2" style="padding:8px 10px;background:var(--surface-alt);border-radius:6px;"><strong>Explanation:</strong> ${escapeHtml(r.explanation)}</div>` : ''}
+          </div>`;
+      }).join('')}
+    </div>
   `;
-  renderMathSafe(container);
+
+  const keyBtn = document.getElementById('mcq-show-answer-key-btn');
+  const keyPanel = document.getElementById('mcq-answer-key-panel');
+  if (keyBtn && keyPanel) {
+    keyBtn.onclick = () => {
+      const hidden = keyPanel.style.display === 'none';
+      keyPanel.style.display = hidden ? 'block' : 'none';
+      keyBtn.textContent = hidden ? 'Hide Answer Key' : '🔑 Show Answer Key';
+      if (hidden) renderMathSafe(keyPanel);
+    };
+  }
+
+  const solBtn = document.getElementById('mcq-view-sol-pdf-btn');
+  if (solBtn) {
+    solBtn.onclick = async () => {
+      const card = document.getElementById('solution-paper-card');
+      if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      await openSolutionPaper();
+    };
+  }
 }
