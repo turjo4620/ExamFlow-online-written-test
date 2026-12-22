@@ -84,6 +84,65 @@ function fixMathSymbolsInRows() {
   showToast(changed > 0 ? `Cleaned math symbols in ${changed} question(s). Review the Live Preview and click Save.` : 'No common broken math symbols found.', changed > 0 ? 'success' : 'info');
 }
 
+
+function togglePasteLatexPanel() {
+  const panel = document.getElementById('paste-latex-panel');
+  if (!panel) return;
+  panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+}
+
+function importPastedLatexQuestions() {
+  const raw = (document.getElementById('paste-latex-input')?.value || '').trim();
+  if (!raw) return showToast('Paste numbered LaTeX questions first.', 'warning');
+
+  const bnToEn = (s) => s.replace(/[০-৯]/g, (d) => '০১২৩৪৫৬৭৮৯'.indexOf(d));
+  const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const parsed = [];
+  let current = null;
+
+  for (const line of lines) {
+    const m = line.match(/^(?:(?:Q(?:uestion)?\.?\s*|প্রশ্ন\s*)?(\d+|[০-৯]+)\s*[\.\)\:\-])\s*(.*)$/i);
+    if (m) {
+      if (current) parsed.push(current);
+      let body = m[2].trim();
+      let marks = null;
+      const mm = body.match(/\[\s*(\d+(?:\.\d+|[০-৯]+)?)\s*(?:marks?|pts?|points?|নম্বর)?\s*\]\s*$/i);
+      if (mm) {
+        marks = Number(bnToEn(mm[1]));
+        body = body.slice(0, mm.index).trim();
+      }
+      current = { num: Number(bnToEn(m[1])), text: body, marks };
+    } else if (current) {
+      let extra = line;
+      const mm = extra.match(/\[\s*(\d+(?:\.\d+|[০-৯]+)?)\s*(?:marks?|pts?|points?|নম্বর)?\s*\]\s*$/i);
+      if (mm && current.marks === null) {
+        current.marks = Number(bnToEn(mm[1]));
+        extra = extra.slice(0, mm.index).trim();
+      }
+      if (extra) current.text += '\n' + extra;
+    }
+  }
+  if (current) parsed.push(current);
+
+  if (!parsed.length) {
+    return showToast('Could not find numbered questions (start each line with 1., 2., 3., ...).', 'warning');
+  }
+
+  const total = activeExamForPaper ? Number(activeExamForPaper.total_marks) : parsed.length * 10;
+  const even = Math.round((total / parsed.length) * 100) / 100;
+  const wrap = document.getElementById('q-scheme-rows');
+  wrap.innerHTML = '';
+  let running = 0;
+  parsed.forEach((q, idx) => {
+    const mVal = q.marks || (idx === parsed.length - 1 ? Math.max(0.5, Math.round((total - running) * 100) / 100) : even);
+    running += mVal;
+    addQuestionRow(idx + 1, `Question ${idx + 1}`, mVal, q.text);
+  });
+  checkEncodingWarnings();
+  document.getElementById('paste-latex-panel').style.display = 'none';
+  showToast(`Imported ${parsed.length} clean LaTeX question(s)! Check Live Preview and click Save.`, 'success');
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
   const user = await initProtectedPage(['teacher', 'super_admin'], 'Manage Examinations');
   if (!user) return;
@@ -99,6 +158,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('save-q-scheme-btn').onclick = saveQuestionScheme;
   const fixBtn = document.getElementById('fix-math-btn');
   if (fixBtn) fixBtn.onclick = fixMathSymbolsInRows;
+  const tplBtn = document.getElementById('toggle-paste-latex-btn');
+  if (tplBtn) tplBtn.onclick = togglePasteLatexPanel;
+  const aplBtn = document.getElementById('apply-paste-latex-btn');
+  if (aplBtn) aplBtn.onclick = importPastedLatexQuestions;
   document.getElementById('sol-upload-btn').onclick = uploadSolutionPaper;
   document.getElementById('sol-preview-btn').onclick = previewSolutionPaper;
   document.getElementById('sol-remove-btn').onclick = removeSolutionPaper;

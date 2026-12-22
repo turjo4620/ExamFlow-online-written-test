@@ -127,7 +127,19 @@
           <div id="q-encoding-warning" class="text-sm mb-3" style="display:none;padding:10px 12px;border-radius:8px;background:rgba(245,158,11,0.14);border:1px solid rgba(245,158,11,0.5);color:#fbbf24;">⚠️ PDF থেকে বাংলা ফন্ট ঠিকমতো এক্সট্র্যাক্ট হয়নি (<code></code> চিহ্ন পাওয়া গেছে)। এই PDF-এর ফন্ট এনকোডিং (ToUnicode) ভাঙা থাকায় নিচের <strong>Live Preview</strong> দেখে টেক্সট ও LaTeX (<code>$...$</code>) ঠিক করে Save করুন।</div>
           <div class="flex justify-between items-center mb-3" style="flex-wrap:wrap;gap:8px;">
             <div class="text-sm text-muted">Math/LaTeX টিপস: সমীকরণ <code>$...$</code> এর ভেতর লিখুন, যেমন <code>$y = x^2 - 2x + 2$</code>, <code>$y = |x+1|$</code>, <code>$(1-x)^2$</code>।</div>
-            <button type="button" class="btn btn-outline btn-sm" id="fix-math-btn">🧮 Fix Math Symbols</button>
+            <div class="flex gap-2 items-center" style="flex-wrap:wrap;">
+              <button type="button" class="btn btn-outline btn-sm" id="toggle-paste-latex-btn">📋 Paste LaTeX</button>
+              <button type="button" class="btn btn-outline btn-sm" id="fix-math-btn">🧮 Fix Math Symbols</button>
+            </div>
+          </div>
+          <div id="paste-latex-panel" class="mb-3" style="display:none;padding:12px;border-radius:8px;background:var(--surface);border:1px solid var(--primary);">
+            <div class="text-sm text-muted mb-2">এখানে নাম্বার দেওয়া বাংলা + LaTeX প্রশ্ন পেস্ট করুন (যেমন <code>1. $y = \frac{1}{x^2 - 2x + 2}$ ... [10]</code>)। প্রতিটা লাইন আলাদা প্রশ্ন হিসেবে অ্যাড হবে:</div>
+            <textarea id="paste-latex-input" class="form-control" style="min-height:140px;font-family:monospace;font-size:0.86rem;" placeholder="1. $y = \frac{1}{x^2 - 2x + 2}$ এবং $x$-অক্ষ দ্বারা আবদ্ধ ক্ষেত্রের ক্ষেত্রফল নির্ণয় কর। [10]
+2. $y = 2^x$ এবং $y = |x + 1|$ ... [10]"></textarea>
+            <div class="flex gap-2 mt-2">
+              <button type="button" class="btn btn-primary btn-sm" id="apply-paste-latex-btn">✨ Import Questions</button>
+              <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('paste-latex-panel').style.display='none'">Close</button>
+            </div>
           </div>
           <div id="q-scheme-rows"></div>
           <button class="btn btn-success btn-sm mt-3" id="save-q-scheme-btn">Save Marking Scheme</button>
