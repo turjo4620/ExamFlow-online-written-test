@@ -296,6 +296,8 @@ class ExamQuestion(Base):
     question_number: Mapped[int] = mapped_column(Integer, nullable=False)
     label: Mapped[str] = mapped_column(String(120), nullable=False)
     question_text: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    model_answer: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    marking_rubric: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     max_marks: Mapped[float] = mapped_column(Float, nullable=False)
 
     exam: Mapped["Exam"] = relationship(back_populates="questions")

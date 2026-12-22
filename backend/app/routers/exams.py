@@ -100,7 +100,12 @@ def _serialize_exam(exam: Exam, current_user: User, db: Session) -> ExamOut:
         if exam.solution_paper
         else None,
         mcq_count=len(exam.mcq_questions) if exam.mcq_questions is not None else 0,
-        questions=[ExamQuestionOut.model_validate(q) for q in exam.questions],
+        questions=[
+            ExamQuestionOut.model_validate(q).model_copy(update={"model_answer": None, "marking_rubric": None})
+            if current_user.role == UserRole.STUDENT
+            else ExamQuestionOut.model_validate(q)
+            for q in exam.questions
+        ],
         submission_count=sub_count,
         my_submission_id=my_sub.id if my_sub else None,
         my_submission_status=my_sub.status.value if my_sub else None,
@@ -172,6 +177,8 @@ def create_exam(
                     question_number=q.question_number,
                     label=q.label.strip(),
                     question_text=q.question_text.strip() if q.question_text else None,
+                    model_answer=q.model_answer.strip() if q.model_answer else None,
+                    marking_rubric=q.marking_rubric.strip() if q.marking_rubric else None,
                     max_marks=q.max_marks,
                 )
             )
@@ -392,6 +399,8 @@ def replace_exam_questions(
             q_obj = existing_by_num[q.question_number]
             q_obj.label = q.label.strip()
             q_obj.question_text = q.question_text.strip() if q.question_text else None
+            q_obj.model_answer = q.model_answer.strip() if q.model_answer else None
+            q_obj.marking_rubric = q.marking_rubric.strip() if q.marking_rubric else None
             q_obj.max_marks = q.max_marks
         else:
             db.add(
@@ -400,6 +409,8 @@ def replace_exam_questions(
                     question_number=q.question_number,
                     label=q.label.strip(),
                     question_text=q.question_text.strip() if q.question_text else None,
+                    model_answer=q.model_answer.strip() if q.model_answer else None,
+                    marking_rubric=q.marking_rubric.strip() if q.marking_rubric else None,
                     max_marks=q.max_marks,
                 )
             )

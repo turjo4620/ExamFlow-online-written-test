@@ -16,9 +16,12 @@
     <div class="main-area">
       <header class="topbar" id="app-topbar"></header>
       <main class="content" style="max-width:980px;">
-        <div class="flex justify-between items-center mb-3" style="flex-wrap:wrap;gap:10px;">
+        <div class="flex justify-between items-center mb-3" style="flex-wrap:wrap;gap:10px;position:sticky;top:10px;z-index:40;background:var(--surface);padding:8px 12px;border-radius:10px;border:1px solid var(--border);box-shadow:0 4px 16px rgba(0,0,0,0.18);">
           <a href="/pages/student-dashboard.html" class="btn btn-outline btn-sm">← Back to Dashboard</a>
-          <span id="sub-status-badge"></span>
+          <div class="flex items-center gap-2" style="flex-wrap:wrap;">
+            <span id="exam-timer-pill" style="display:none;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;font-weight:700;font-variant-numeric:tabular-nums;font-size:0.9rem;background:rgba(99,102,241,0.16);color:#c7d2fe;border:1px solid rgba(99,102,241,0.45);"></span>
+            <span id="sub-status-badge"></span>
+          </div>
         </div>
 
         <div class="card mb-4" id="teacher-preview-banner" style="display:none;background:#eef2ff;border-left:4px solid #4f46e5;">
@@ -112,6 +115,6 @@
 
   <script src="/js/api.js"></script>
   <script src="/js/ui.js"></script>
-  <script src="/js/student-exam.js?v=20261222"></script>
+  <script src="/js/student-exam.js?v=20261223"></script>
 </body>
 </html>

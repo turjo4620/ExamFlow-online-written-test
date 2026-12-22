@@ -6,6 +6,9 @@
   <title>Digital Evaluation Workspace — ExamFlow</title>
   <link rel="stylesheet" href="/css/styles.css"/>
   <link rel="stylesheet" href="/css/evaluator.css"/>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css"/>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
 </head>
 <body>
   <div class="app-shell">
@@ -125,12 +128,23 @@
             </div>
           </div>
         </div>
+
+        <!-- Question-by-Question Reference & Rubric Deck: Question -> Student Upload -> Model Answer -> Partial Marking Rubric -->
+        <section class="card mt-4" id="question-review-section" style="margin-top:20px;">
+          <div class="card-header" style="margin-bottom:12px;">
+            <div>
+              <h3 class="card-title" style="margin:0;">📋 Question-by-Question Evaluation Guide</h3>
+              <div class="text-sm text-muted">প্রশ্ন → স্টুডেন্টের আপলোড করা উত্তর → সঠিক উত্তর → পার্শিয়াল মার্কিং গাইড (ছবিতে ক্লিক করলে উপরের ক্যানভাসে এডিট করা যাবে)</div>
+            </div>
+          </div>
+          <div id="question-review-deck"></div>
+        </section>
       </main>
     </div>
   </div>
 
   <script src="/js/api.js"></script>
   <script src="/js/ui.js"></script>
-  <script src="/js/teacher-evaluate.js"></script>
+  <script src="/js/teacher-evaluate.js?v=20261223"></script>
 </body>
 </html>

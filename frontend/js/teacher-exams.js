@@ -347,13 +347,13 @@ async function openPaperModal(examId) {
   } else {
     const rowsWrap = document.getElementById('q-scheme-rows');
     rowsWrap.innerHTML = '';
-    (activeExamForPaper.questions || []).forEach((q) => addQuestionRow(q.question_number, q.label, q.max_marks, q.question_text || ""));
+    (activeExamForPaper.questions || []).forEach((q) => addQuestionRow(q.question_number, q.label, q.max_marks, q.question_text || "", q.model_answer || "", q.marking_rubric || ""));
     checkEncodingWarnings();
   }
   document.getElementById('paper-modal').classList.add('open');
 }
 
-function addQuestionRow(num = null, label = '', maxMarks = 5, questionText = '') {
+function addQuestionRow(num = null, label = '', maxMarks = 5, questionText = '', modelAnswer = '', markingRubric = '') {
   const wrap = document.getElementById('q-scheme-rows');
   const nextNum = num || wrap.children.length + 1;
   const row = document.createElement('div');
@@ -368,10 +368,33 @@ function addQuestionRow(num = null, label = '', maxMarks = 5, questionText = '')
       <button type="button" class="btn btn-danger btn-sm" onclick="this.closest('.q-row').remove(); checkEncodingWarnings();">✕</button>
     </div>
     <textarea class="form-control q-text" style="min-height:68px;" placeholder="Write question prompt with LaTeX (e.g. $y = x^2 - 2x + 2$)...">${escapeHtml(questionText)}</textarea>
-    <div class="q-latex-preview" style="display:none;margin-top:8px;padding:10px 12px;border-radius:6px;background:var(--surface);border:1px solid var(--border);"></div>`;
+    <div class="q-latex-preview" style="display:none;margin-top:8px;padding:10px 12px;border-radius:6px;background:var(--surface);border:1px solid var(--border);"></div>
+    <details class="q-rubric-details" style="margin-top:8px;padding:8px 10px;border-radius:6px;background:rgba(16,185,129,0.06);border:1px solid rgba(16,185,129,0.28);" ${(modelAnswer || markingRubric) ? 'open' : ''}>
+      <summary class="text-sm" style="cursor:pointer;font-weight:600;color:#6ee7b7;">📘 Official Model Answer & Partial Marking Guide (Teacher Only during Evaluation)</summary>
+      <div style="margin-top:8px;">
+        <label class="text-sm text-muted" style="display:block;margin-bottom:4px;">Model Answer / Solution (LaTeX <code>$...$</code> supported)</label>
+        <textarea class="form-control q-model-answer" style="min-height:62px;font-size:0.88rem;" placeholder="Write the step-by-step official answer shown under the student's sheet during evaluation...">${escapeHtml(modelAnswer)}</textarea>
+        <div class="q-ans-preview" style="display:none;margin-top:6px;padding:8px 10px;border-radius:6px;background:var(--surface);border:1px solid var(--border);font-size:0.88rem;"></div>
+      </div>
+      <div style="margin-top:8px;">
+        <label class="text-sm text-muted" style="display:block;margin-bottom:4px;">Partial Marking Rubric (one step per line, e.g. <code>সমীকরণ সেটআপ: 2</code>)</label>
+        <textarea class="form-control q-marking-rubric" style="min-height:56px;font-size:0.86rem;" placeholder="সমীকরণ সেটআপ: 2&#10;সীমা নির্ণয়: 2&#10;ইন্টিগ্রেশন: 4&#10;চূড়ান্ত উত্তর: 2">${escapeHtml(markingRubric)}</textarea>
+      </div>
+    </details>`;
   wrap.appendChild(row);
   const ta = row.querySelector('.q-text');
   ta.addEventListener('input', () => updateQuestionRowPreview(row));
+  const ansTa = row.querySelector('.q-model-answer');
+  const ansPrev = row.querySelector('.q-ans-preview');
+  const syncAnsPreview = () => {
+    const val = (ansTa.value || '').trim();
+    if (!val) { ansPrev.style.display = 'none'; ansPrev.innerHTML = ''; return; }
+    ansPrev.style.display = 'block';
+    ansPrev.innerHTML = '<div style="white-space:pre-wrap;">' + escapeHtml(val) + '</div>';
+    renderMathSafe(ansPrev);
+  };
+  ansTa.addEventListener('input', syncAnsPreview);
+  syncAnsPreview();
   updateQuestionRowPreview(row);
 }
 
@@ -381,6 +404,8 @@ async function saveQuestionScheme() {
     question_number: Number(r.querySelector('.q-num').value),
     label: r.querySelector('.q-label').value.trim(),
     question_text: r.querySelector('.q-text').value.trim() || null,
+    model_answer: (r.querySelector('.q-model-answer')?.value || '').trim() || null,
+    marking_rubric: (r.querySelector('.q-marking-rubric')?.value || '').trim() || null,
     max_marks: Number(r.querySelector('.q-max').value),
   }));
   try {

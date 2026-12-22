@@ -487,7 +487,96 @@ window.addEventListener('load', () => {
   renderMathSafe(document.getElementById('mcq-questions-container'));
 });
 
+
+let examTimerInterval = null;
+let examAutoSubmitTriggered = false;
+
+function formatCountdown(totalSeconds) {
+  const s = Math.max(0, Math.floor(totalSeconds));
+  const hrs = Math.floor(s / 3600);
+  const mins = Math.floor((s % 3600) / 60);
+  const secs = s % 60;
+  const pad = (n) => String(n).padStart(2, '0');
+  return hrs > 0 ? `${pad(hrs)}:${pad(mins)}:${pad(secs)}` : `${pad(mins)}:${pad(secs)}`;
+}
+
+function stopExamTimer() {
+  if (examTimerInterval) {
+    clearInterval(examTimerInterval);
+    examTimerInterval = null;
+  }
+}
+
+function updateExamTimer() {
+  const pill = document.getElementById('exam-timer-pill');
+  if (!pill || !currentExam) return;
+
+  if (isPreviewMode) {
+    stopExamTimer();
+    pill.style.display = 'inline-flex';
+    pill.style.background = 'rgba(99,102,241,0.16)';
+    pill.style.color = '#c7d2fe';
+    pill.style.borderColor = 'rgba(99,102,241,0.45)';
+    pill.textContent = `⏱️ ${formatCountdown((Number(currentExam.duration_minutes) || 0) * 60)} (Preview)`;
+    return;
+  }
+
+  if (!currentSubmission || currentSubmission.status !== 'in_progress') {
+    stopExamTimer();
+    pill.style.display = 'none';
+    return;
+  }
+
+  const startedMs = Date.parse(currentSubmission.started_at || '');
+  const durationMs = (Number(currentExam.duration_minutes) || 0) * 60 * 1000;
+  const scheduleEndMs = Date.parse(currentExam.end_time || '');
+  const candidateEnds = [];
+  if (!Number.isNaN(startedMs) && durationMs > 0) candidateEnds.push(startedMs + durationMs);
+  if (!Number.isNaN(scheduleEndMs)) candidateEnds.push(scheduleEndMs);
+  if (!candidateEnds.length) {
+    pill.style.display = 'none';
+    return;
+  }
+  const deadlineMs = Math.min(...candidateEnds);
+
+  const renderTick = () => {
+    const remainingSec = Math.floor((deadlineMs - Date.now()) / 1000);
+    pill.style.display = 'inline-flex';
+    if (remainingSec <= 0) {
+      pill.style.background = 'rgba(239,68,68,0.22)';
+      pill.style.color = '#fca5a5';
+      pill.style.borderColor = 'rgba(239,68,68,0.7)';
+      pill.textContent = "⏰ Time's Up!";
+      stopExamTimer();
+      if (!examAutoSubmitTriggered) {
+        examAutoSubmitTriggered = true;
+        showToast("⏰ Time is up! Please submit your examination immediately.", 'warning');
+      }
+      return;
+    }
+    if (remainingSec <= 120) {
+      pill.style.background = 'rgba(239,68,68,0.20)';
+      pill.style.color = '#fca5a5';
+      pill.style.borderColor = 'rgba(239,68,68,0.65)';
+    } else if (remainingSec <= 600) {
+      pill.style.background = 'rgba(245,158,11,0.18)';
+      pill.style.color = '#fcd34d';
+      pill.style.borderColor = 'rgba(245,158,11,0.6)';
+    } else {
+      pill.style.background = 'rgba(16,185,129,0.16)';
+      pill.style.color = '#6ee7b7';
+      pill.style.borderColor = 'rgba(16,185,129,0.5)';
+    }
+    pill.textContent = `⏱️ Time Left: ${formatCountdown(remainingSec)}`;
+  };
+
+  stopExamTimer();
+  renderTick();
+  examTimerInterval = setInterval(renderTick, 1000);
+}
+
 function renderSolutionCard() {
+  updateExamTimer();
   const card = document.getElementById('solution-paper-card');
   if (!card || !currentExam || !currentExam.has_solution_paper) {
     if (card) card.style.display = 'none';

@@ -10,6 +10,8 @@ class ExamQuestionInput(BaseModel):
     question_number: int = Field(..., ge=1)
     label: str = Field(..., min_length=1, max_length=120)
     question_text: Optional[str] = None
+    model_answer: Optional[str] = None
+    marking_rubric: Optional[str] = None
     max_marks: float = Field(..., gt=0)
 
 
@@ -21,6 +23,8 @@ class ExamQuestionOut(BaseModel):
     question_number: int
     label: str
     question_text: Optional[str] = None
+    model_answer: Optional[str] = None
+    marking_rubric: Optional[str] = None
     max_marks: float
 
 

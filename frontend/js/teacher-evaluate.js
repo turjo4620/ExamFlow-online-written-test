@@ -61,8 +61,192 @@ async function loadWorkspace(subId) {
     recalcScoreUI();
     currentPageIdx = 0;
     if (wsData.images.length > 0) await loadCurrentPage();
+    await renderQuestionReviewDeck();
   } catch (err) {
     showToast(err.message, 'error');
+  }
+}
+
+
+function renderMathSafe(el, attempt = 0) {
+  if (!el) return;
+  if (window.renderMathInElement) {
+    try {
+      renderMathInElement(el, {
+        delimiters: [
+          { left: '$$', right: '$$', display: true },
+          { left: '$', right: '$', display: false },
+          { left: '\\(', right: '\\)', display: false },
+          { left: '\\[', right: '\\]', display: true },
+        ],
+        ignoredTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'],
+        throwOnError: false,
+      });
+    } catch {}
+  } else if (attempt < 20) {
+    setTimeout(() => renderMathSafe(el, attempt + 1), 150);
+  }
+}
+
+function parseRubricLines(rubricText) {
+  if (!rubricText) return [];
+  const bnToEn = (s) => s.replace(/[০-৯]/g, (d) => '০১২৩৪৫৬৭৮৯'.indexOf(d));
+  return String(rubricText)
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .map((line) => {
+      const m = line.match(/[:\-—=]\s*(\d+(?:\.\d+|[০-৯]+)?)\s*(?:marks?|নম্বর|pts?)?\s*$/i);
+      const pts = m ? parseFloat(bnToEn(m[1])) : null;
+      return { text: line, pts: Number.isFinite(pts) ? pts : null };
+    });
+}
+
+async function renderQuestionReviewDeck() {
+  const deck = document.getElementById('question-review-deck');
+  if (!deck || !wsData) return;
+  const sortedQs = [...(wsData.questions || [])].sort((a, b) => a.question_number - b.question_number);
+  if (!sortedQs.length) {
+    deck.innerHTML = '<div class="empty-state">No questions configured for this examination.</div>';
+    return;
+  }
+
+  const evalMap = new Map((wsData.question_evaluations || []).map((qe) => [qe.exam_question_id, qe]));
+  deck.innerHTML = '';
+
+  for (const q of sortedQs) {
+    const qImgs = (wsData.images || []).filter((i) => i.exam_question_id === q.id);
+    const rubricSteps = parseRubricLines(q.marking_rubric);
+    const existing = evalMap.get(q.id);
+    const curMark = existing ? existing.awarded_marks : '';
+
+    const card = document.createElement('div');
+    card.className = 'mb-4';
+    card.style.cssText = 'padding:16px;border:1px solid var(--border);border-radius:10px;background:var(--surface-alt);';
+
+    const imgsHtml = qImgs.length
+      ? qImgs.map((img) => {
+          const globalIdx = wsData.images.findIndex((x) => x.id === img.id);
+          return `<div style="display:inline-flex;flex-direction:column;gap:6px;max-width:340px;">
+            <img class="deck-sheet-thumb" data-img-id="${img.id}" data-idx="${globalIdx}" alt="Page ${img.page_number}" style="max-width:320px;width:100%;max-height:360px;object-fit:contain;border-radius:8px;border:1px solid var(--border);background:#fff;cursor:pointer;" title="Click to open on annotation canvas"/>
+            <button type="button" class="btn btn-outline btn-sm deck-jump-btn" data-idx="${globalIdx}">✏️ Annotate Page ${img.page_number}</button>
+          </div>`;
+        }).join('')
+      : '<div class="text-sm text-muted" style="font-style:italic;">No handwritten answer image linked specifically to this question.</div>';
+
+    const ansHtml = q.model_answer
+      ? `<div class="deck-math" style="white-space:pre-wrap;font-size:0.93rem;line-height:1.55;">${escapeHtml(q.model_answer)}</div>`
+      : '<div class="text-sm text-muted" style="font-style:italic;">No model answer added yet. (Add it in Manage Exams → Paper &amp; Qs)</div>';
+
+    const rubricHtml = rubricSteps.length
+      ? `<div style="display:flex;flex-direction:column;gap:6px;">
+          ${rubricSteps.map((st, sIdx) => `
+            <label class="flex items-center justify-between gap-2 text-sm" style="cursor:pointer;padding:6px 10px;border-radius:6px;background:var(--surface);border:1px solid var(--border);">
+              <span class="flex items-center gap-2">
+                ${st.pts !== null ? `<input type="checkbox" class="rubric-step-chk" data-qid="${q.id}" data-pts="${st.pts}" data-max="${q.max_marks}"/>` : '<span>•</span>'}
+                <span class="deck-math">${escapeHtml(st.text)}</span>
+              </span>
+              ${st.pts !== null ? `<span class="badge badge-success">+${st.pts}</span>` : ''}
+            </label>`).join('')}
+        </div>`
+      : '<div class="text-sm text-muted" style="font-style:italic;">No partial marking rubric added yet.</div>';
+
+    card.innerHTML = `
+      <div class="flex justify-between items-center mb-3" style="flex-wrap:wrap;gap:8px;border-bottom:1px solid var(--border);padding-bottom:8px;">
+        <div>
+          <span class="badge badge-primary" style="margin-right:8px;">Question ${q.question_number}</span>
+          <strong>${escapeHtml(q.label)}</strong>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="text-sm text-muted">Marks:</span>
+          <input type="number" step="0.5" min="0" max="${q.max_marks}" value="${curMark}" class="form-control deck-mark-sync" data-qid="${q.id}" style="width:82px;padding:4px 8px;font-weight:700;"/>
+          <span class="badge badge-neutral">/ ${q.max_marks}</span>
+        </div>
+      </div>
+
+      <div style="margin-bottom:12px;">
+        <div class="text-sm" style="font-weight:700;color:#93c5fd;margin-bottom:4px;">1. প্রশ্ন (Question)</div>
+        <div class="deck-math" style="padding:10px 12px;border-radius:8px;background:var(--surface);border:1px solid var(--border);white-space:pre-wrap;font-size:0.95rem;">${escapeHtml(q.question_text || 'See attached Question Paper PDF.')}</div>
+      </div>
+
+      <div style="margin-bottom:12px;">
+        <div class="text-sm" style="font-weight:700;color:#fcd34d;margin-bottom:6px;">2. স্টুডেন্টের আপলোড করা উত্তর (Student Answer)</div>
+        <div class="flex gap-3" style="flex-wrap:wrap;align-items:flex-start;">${imgsHtml}</div>
+      </div>
+
+      <div style="margin-bottom:12px;">
+        <div class="text-sm" style="font-weight:700;color:#6ee7b7;margin-bottom:4px;">3. সঠিক উত্তর / সলিউশন (Official Model Answer)</div>
+        <div style="padding:10px 12px;border-radius:8px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.35);">${ansHtml}</div>
+      </div>
+
+      <div>
+        <div class="text-sm" style="font-weight:700;color:#c4b5fd;margin-bottom:6px;">4. পার্শিয়াল মার্কিং গাইড (Partial Marking Rubric)</div>
+        <div style="padding:10px 12px;border-radius:8px;background:rgba(139,92,246,0.08);border:1px solid rgba(139,92,246,0.35);">${rubricHtml}</div>
+      </div>
+    `;
+
+    deck.appendChild(card);
+
+    // Load protected thumbnail images
+    for (const thumb of card.querySelectorAll('.deck-sheet-thumb')) {
+      const imgId = Number(thumb.dataset.imgId);
+      let url = sheetUrlCache.get(imgId);
+      if (!url) {
+        try {
+          url = await api.fetchProtectedObjectUrl(`/submissions/${wsData.submission_id}/images/${imgId}/file`);
+          sheetUrlCache.set(imgId, url);
+        } catch {}
+      }
+      if (url) thumb.src = url;
+      thumb.onclick = async () => {
+        const idx = Number(thumb.dataset.idx);
+        if (idx >= 0) {
+          await saveCurrentPageAnnotation(true);
+          currentPageIdx = idx;
+          await loadCurrentPage();
+          document.getElementById('viewer-container')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      };
+    }
+
+    card.querySelectorAll('.deck-jump-btn').forEach((btn) => {
+      btn.onclick = async () => {
+        const idx = Number(btn.dataset.idx);
+        if (idx >= 0) {
+          await saveCurrentPageAnnotation(true);
+          currentPageIdx = idx;
+          await loadCurrentPage();
+          document.getElementById('viewer-container')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      };
+    });
+
+    // Two-way sync: deck mark input <-> right sidebar mark input
+    const deckMarkInp = card.querySelector('.deck-mark-sync');
+    deckMarkInp.addEventListener('input', () => {
+      const sideInp = document.querySelector(`.question-mark-row[data-qid="${q.id}"] .q-mark-input`);
+      const max = Number(q.max_marks);
+      let v = parseFloat(deckMarkInp.value);
+      if (Number.isFinite(v) && v > max) { v = max; deckMarkInp.value = max; }
+      if (Number.isFinite(v) && v < 0) { v = 0; deckMarkInp.value = 0; }
+      if (sideInp) sideInp.value = deckMarkInp.value;
+      recalcScoreUI();
+    });
+
+    // Interactive partial marking step checkboxes auto-sum marks
+    card.querySelectorAll('.rubric-step-chk').forEach((chk) => {
+      chk.addEventListener('change', () => {
+        const totalChecked = [...card.querySelectorAll('.rubric-step-chk:checked')]
+          .reduce((acc, el) => acc + (parseFloat(el.dataset.pts) || 0), 0);
+        const clamped = Math.min(Number(q.max_marks), Math.round(totalChecked * 100) / 100);
+        deckMarkInp.value = clamped;
+        const sideInp = document.querySelector(`.question-mark-row[data-qid="${q.id}"] .q-mark-input`);
+        if (sideInp) sideInp.value = clamped;
+        recalcScoreUI();
+      });
+    });
+
+    card.querySelectorAll('.deck-math').forEach((el) => renderMathSafe(el));
   }
 }
 
@@ -100,6 +284,9 @@ function renderQuestionMarks() {
         showToast(`Cannot exceed maximum marks (${max}) for this question.`, 'warning');
       }
       if (Number(inp.value) < 0) inp.value = 0;
+      const rowQid = inp.closest('.question-mark-row')?.dataset.qid;
+      const deckInp = document.querySelector(`.deck-mark-sync[data-qid="${rowQid}"]`);
+      if (deckInp) deckInp.value = inp.value;
       recalcScoreUI();
     });
   });
