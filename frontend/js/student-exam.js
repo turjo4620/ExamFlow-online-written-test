@@ -302,6 +302,7 @@ async function renderSerialQuestions() {
     }
 
     container.appendChild(card);
+    renderMathSafe(card);
   }
 
   // Also show any unlinked legacy images if present

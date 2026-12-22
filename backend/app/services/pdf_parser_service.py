@@ -1,8 +1,7 @@
 from io import BytesIO
 from pathlib import Path
-from typing import Union
+from typing import Dict, List, Union
 import re
-from typing import Dict, List
 
 from pypdf import PdfReader
 
@@ -20,6 +19,40 @@ _MARKS_RE = re.compile(
 )
 
 _BENGALI_DIGITS = str.maketrans("০১২৩৪৫৬৭৮৯", "0123456789")
+
+
+def normalize_extracted_math_text(text: str) -> str:
+    """
+    Clean common math extraction artifacts from PDF text without altering valid Bengali or LaTeX.
+    Examples:
+      - '5×2' -> '5x^2', 'y = 1 ×2 - 2x' -> 'y = x^2 - 2x'
+      - '(1-x)2' -> '(1-x)^2'
+      - 'x2 - y + 6 = 0' -> 'x^2 - y + 6 = 0'
+    """
+    if not text:
+        return text
+
+    # Normalize zero-width spaces / odd non-breaking spaces
+    s = text.replace("\u200b", "").replace("\u00a0", " ")
+
+    # Fix '×' used in place of variable 'x' before an exponent digit (e.g., '5×2', '1 ×2', '×2')
+    s = re.sub(r"(?<=\d)\s*×\s*([234])(?![0-9])", r"x^\1", s)
+    s = re.sub(r"(?<=[=\+\-\(\s])×([234])(?![0-9])", r"x^\1", s)
+    s = re.sub(r"^×([234])(?![0-9])", r"x^\1", s)
+
+    # Fix stray '1 x^2' when copied from superscript/equation font glitches like 'y = 1 ×2'
+    s = re.sub(r"(?<![0-9])1\s*x\^([234])", r"x^\1", s)
+
+    # Fix parenthesized power artifacts like '(1-x)2' or '(x+1)3'
+    s = re.sub(r"(\([^()]{1,20}\))([234])(?![0-9])", r"\1^\2", s)
+
+    # Fix standalone variable+power like 'x2', 'y2', 'x3' (avoids R1, R2, Q1, Q2)
+    s = re.sub(r"\b([xyzXYZ])([234])(?![0-9a-zA-Z])", r"\1^\2", s)
+
+    # Normalize common inequality signs and collapse extra spaces
+    s = s.replace("≤", " ≤ ").replace("≥", " ≥ ")
+    s = re.sub(r"[ \t]{2,}", " ", s)
+    return s.strip()
 
 
 def extract_questions_from_pdf(pdf_source: Union[Path, bytes], exam_total_marks: float) -> List[Dict]:
@@ -48,7 +81,7 @@ def extract_questions_from_pdf(pdf_source: Union[Path, bytes], exam_total_marks:
             if 1 <= q_num <= 100 and (not parsed or q_num != parsed[-1]["question_number"]):
                 if current:
                     parsed.append(current)
-                rest = m.group(2).strip()
+                rest = normalize_extracted_math_text(m.group(2).strip())
                 marks_val = None
                 mm = _MARKS_RE.search(rest)
                 if mm:
@@ -65,10 +98,11 @@ def extract_questions_from_pdf(pdf_source: Union[Path, bytes], exam_total_marks:
                 continue
 
         if current:
-            mm = _MARKS_RE.search(line)
+            cleaned_line = normalize_extracted_math_text(line)
+            mm = _MARKS_RE.search(cleaned_line)
             if mm and current["detected_marks"] is None:
                 current["detected_marks"] = float(mm.group(1))
-            current["body_lines"].append(line)
+            current["body_lines"].append(cleaned_line)
 
     if current:
         parsed.append(current)
@@ -95,7 +129,6 @@ def extract_questions_from_pdf(pdf_source: Union[Path, bytes], exam_total_marks:
             m_val = max(0.5, even_mark)
         running_total += m_val
 
-        # First line is often the title/header, remaining lines are the prompt
         body = "\n".join(q["body_lines"]).strip()
         results.append(
             {

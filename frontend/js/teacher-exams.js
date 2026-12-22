@@ -8,6 +8,82 @@ function toLocalInputValue(iso) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+
+function renderMathSafe(el) {
+  if (window.renderMathInElement && el) {
+    try {
+      renderMathInElement(el, {
+        delimiters: [
+          { left: '$$', right: '$$', display: true },
+          { left: '$', right: '$', display: false },
+          { left: '\\(', right: '\\)', display: false },
+          { left: '\\[', right: '\\]', display: true },
+        ],
+        throwOnError: false,
+      });
+    } catch {}
+  }
+}
+
+function normalizeBrokenMathText(text) {
+  if (!text) return '';
+  let s = String(text).replace(/\u200b/g, '').replace(/\u00a0/g, ' ');
+  s = s.replace(/(\d)\s*×\s*([234])(?![0-9])/g, '$1x^$2');
+  s = s.replace(/([=+\-(\s])×([234])(?![0-9])/g, '$1x^$2');
+  s = s.replace(/^×([234])(?![0-9])/gm, 'x^$1');
+  s = s.replace(/(?<![0-9])1\s*x\^([234])/g, 'x^$1');
+  s = s.replace(/(\([^()]{1,20}\))([234])(?![0-9])/g, '$1^$2');
+  s = s.replace(/\b([xyzXYZ])([234])(?![0-9a-zA-Z])/g, '$1^$2');
+  s = s.replace(/\b([RQ])([1234])\b/g, '$1_$2');
+  s = s.replace(/\s*≤\s*/g, ' ≤ ').replace(/\s*≥\s*/g, ' ≥ ');
+  s = s.replace(/[ \t]{2,}/g, ' ');
+  return s.trim();
+}
+
+function checkEncodingWarnings() {
+  const warn = document.getElementById('q-encoding-warning');
+  if (!warn) return;
+  const rows = [...document.querySelectorAll('#q-scheme-rows .q-row')];
+  const hasBadChar = rows.some((r) => (r.querySelector('.q-text')?.value || '').includes('\ufffd'));
+  warn.style.display = hasBadChar ? 'block' : 'none';
+}
+
+function updateQuestionRowPreview(row) {
+  const ta = row.querySelector('.q-text');
+  const prev = row.querySelector('.q-latex-preview');
+  const badBadge = row.querySelector('.q-bad-badge');
+  if (!ta || !prev) return;
+  const raw = ta.value || '';
+  if (badBadge) badBadge.style.display = raw.includes('\ufffd') ? 'inline-flex' : 'none';
+  if (!raw.trim()) {
+    prev.style.display = 'none';
+    prev.innerHTML = '';
+    checkEncodingWarnings();
+    return;
+  }
+  prev.style.display = 'block';
+  prev.innerHTML = '<div class="text-sm text-muted" style="margin-bottom:4px;font-size:0.75rem;text-transform:uppercase;letter-spacing:0.04em;">Live Preview (Student View)</div><div class="q-preview-body" style="white-space:pre-wrap;font-size:0.94rem;">' + escapeHtml(raw) + '</div>';
+  renderMathSafe(prev.querySelector('.q-preview-body'));
+  checkEncodingWarnings();
+}
+
+function fixMathSymbolsInRows() {
+  const rows = [...document.querySelectorAll('#q-scheme-rows .q-row')];
+  let changed = 0;
+  rows.forEach((r) => {
+    const ta = r.querySelector('.q-text');
+    if (!ta) return;
+    const before = ta.value;
+    const after = normalizeBrokenMathText(before);
+    if (after !== before) {
+      ta.value = after;
+      changed++;
+    }
+    updateQuestionRowPreview(r);
+  });
+  showToast(changed > 0 ? `Cleaned math symbols in ${changed} question(s). Review the Live Preview and click Save.` : 'No common broken math symbols found.', changed > 0 ? 'success' : 'info');
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
   const user = await initProtectedPage(['teacher', 'super_admin'], 'Manage Examinations');
   if (!user) return;
@@ -21,6 +97,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('auto-extract-btn').onclick = autoExtractFromPdf;
   document.getElementById('quick-slots-btn').onclick = quickGenerateSlots;
   document.getElementById('save-q-scheme-btn').onclick = saveQuestionScheme;
+  const fixBtn = document.getElementById('fix-math-btn');
+  if (fixBtn) fixBtn.onclick = fixMathSymbolsInRows;
   document.getElementById('sol-upload-btn').onclick = uploadSolutionPaper;
   document.getElementById('sol-preview-btn').onclick = previewSolutionPaper;
   document.getElementById('sol-remove-btn').onclick = removeSolutionPaper;
@@ -77,6 +155,7 @@ async function loadExams() {
           </tbody>
         </table>
       </div>`;
+    renderMathSafe(wrap);
   } catch (err) {
     showToast(err.message, 'error');
   }
@@ -202,6 +281,7 @@ async function openPaperModal(examId) {
     const rowsWrap = document.getElementById('q-scheme-rows');
     rowsWrap.innerHTML = '';
     (activeExamForPaper.questions || []).forEach((q) => addQuestionRow(q.question_number, q.label, q.max_marks, q.question_text || ""));
+    checkEncodingWarnings();
   }
   document.getElementById('paper-modal').classList.add('open');
 }
@@ -213,14 +293,19 @@ function addQuestionRow(num = null, label = '', maxMarks = 5, questionText = '')
   row.className = 'mb-3 q-row';
   row.style.cssText = 'padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--surface-alt);';
   row.innerHTML = `
-    <div class="flex gap-2 mb-3 items-center">
+    <div class="flex gap-2 mb-3 items-center" style="flex-wrap:wrap;">
       <input class="form-control q-num" type="number" min="1" value="${nextNum}" style="width:70px;" placeholder="#"/>
-      <input class="form-control q-label" value="${escapeHtml(label || `Question ${nextNum}`)}" placeholder="Question title (e.g. Question 1)"/>
+      <input class="form-control q-label" value="${escapeHtml(label || `Question ${nextNum}`)}" placeholder="Question title (e.g. Question 1)" style="flex:1;min-width:140px;"/>
+      <span class="badge badge-warning q-bad-badge" style="display:none;" title="Broken PDF font character detected">⚠️ Check Font</span>
       <input class="form-control q-max" type="number" step="0.5" min="0.5" value="${maxMarks}" style="width:95px;" placeholder="Max"/>
-      <button type="button" class="btn btn-danger btn-sm" onclick="this.closest('.q-row').remove()">✕</button>
+      <button type="button" class="btn btn-danger btn-sm" onclick="this.closest('.q-row').remove(); checkEncodingWarnings();">✕</button>
     </div>
-    <textarea class="form-control q-text" style="min-height:58px;" placeholder="Write the full question prompt here (shown to students above their upload box)...">${escapeHtml(questionText)}</textarea>`;
+    <textarea class="form-control q-text" style="min-height:68px;" placeholder="Write question prompt with LaTeX (e.g. $y = x^2 - 2x + 2$)...">${escapeHtml(questionText)}</textarea>
+    <div class="q-latex-preview" style="display:none;margin-top:8px;padding:10px 12px;border-radius:6px;background:var(--surface);border:1px solid var(--border);"></div>`;
   wrap.appendChild(row);
+  const ta = row.querySelector('.q-text');
+  ta.addEventListener('input', () => updateQuestionRowPreview(row));
+  updateQuestionRowPreview(row);
 }
 
 async function saveQuestionScheme() {

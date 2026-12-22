@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>Manage Examinations — ExamFlow</title>
   <link rel="stylesheet" href="/css/styles.css"/>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css"/>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
 </head>
 <body>
   <div class="app-shell">
@@ -120,6 +123,11 @@
               <button class="btn btn-outline btn-sm" id="quick-slots-btn">⚡ Generate Q1–QN</button>
               <button class="btn btn-secondary btn-sm" id="add-q-row-btn">+ Add 1</button>
             </div>
+          </div>
+          <div id="q-encoding-warning" class="text-sm mb-3" style="display:none;padding:10px 12px;border-radius:8px;background:rgba(245,158,11,0.14);border:1px solid rgba(245,158,11,0.5);color:#fbbf24;">⚠️ PDF থেকে বাংলা ফন্ট ঠিকমতো এক্সট্র্যাক্ট হয়নি (<code></code> চিহ্ন পাওয়া গেছে)। এই PDF-এর ফন্ট এনকোডিং (ToUnicode) ভাঙা থাকায় নিচের <strong>Live Preview</strong> দেখে টেক্সট ও LaTeX (<code>$...$</code>) ঠিক করে Save করুন।</div>
+          <div class="flex justify-between items-center mb-3" style="flex-wrap:wrap;gap:8px;">
+            <div class="text-sm text-muted">Math/LaTeX টিপস: সমীকরণ <code>$...$</code> এর ভেতর লিখুন, যেমন <code>$y = x^2 - 2x + 2$</code>, <code>$y = |x+1|$</code>, <code>$(1-x)^2$</code>।</div>
+            <button type="button" class="btn btn-outline btn-sm" id="fix-math-btn">🧮 Fix Math Symbols</button>
           </div>
           <div id="q-scheme-rows"></div>
           <button class="btn btn-success btn-sm mt-3" id="save-q-scheme-btn">Save Marking Scheme</button>
