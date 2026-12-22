@@ -462,19 +462,30 @@ async function compressHandwrittenImage(file) {
   }
 }
 
-function renderMathSafe(el) {
-  if (window.renderMathInElement && el) {
+function renderMathSafe(el, attempt = 0) {
+  if (!el) return;
+  if (window.renderMathInElement) {
     try {
       renderMathInElement(el, {
         delimiters: [
           { left: '$$', right: '$$', display: true },
           { left: '$', right: '$', display: false },
+          { left: '\\(', right: '\\)', display: false },
+          { left: '\\[', right: '\\]', display: true },
         ],
+        ignoredTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'],
         throwOnError: false,
       });
     } catch {}
+  } else if (attempt < 20) {
+    setTimeout(() => renderMathSafe(el, attempt + 1), 150);
   }
 }
+
+window.addEventListener('load', () => {
+  renderMathSafe(document.getElementById('serial-questions-container'));
+  renderMathSafe(document.getElementById('mcq-questions-container'));
+});
 
 function renderSolutionCard() {
   const card = document.getElementById('solution-paper-card');

@@ -9,8 +9,9 @@ function toLocalInputValue(iso) {
 }
 
 
-function renderMathSafe(el) {
-  if (window.renderMathInElement && el) {
+function renderMathSafe(el, attempt = 0) {
+  if (!el) return;
+  if (window.renderMathInElement) {
     try {
       renderMathInElement(el, {
         delimiters: [
@@ -19,9 +20,12 @@ function renderMathSafe(el) {
           { left: '\\(', right: '\\)', display: false },
           { left: '\\[', right: '\\]', display: true },
         ],
+        ignoredTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'],
         throwOnError: false,
       });
     } catch {}
+  } else if (attempt < 20) {
+    setTimeout(() => renderMathSafe(el, attempt + 1), 150);
   }
 }
 
