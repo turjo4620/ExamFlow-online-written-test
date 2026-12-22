@@ -31,7 +31,7 @@ from app.services.file_service import (
     save_answer_sheet_image,
 )
 from app.services.notification_service import create_notification
-from app.utils.helpers import ensure_utc, utc_now
+from app.utils.helpers import content_disposition_header, ensure_utc, utc_now
 
 router = APIRouter(tags=["Submissions & Answer Sheets"])
 
@@ -437,7 +437,7 @@ def get_answer_image_file(
         return Response(
             content=img.file_data,
             media_type=img.content_type,
-            headers={"Content-Disposition": f'inline; filename="page_{img.page_number}_{img.original_filename}"'},
+            headers={"Content-Disposition": content_disposition_header(f"page_{img.page_number}_{img.original_filename}", "inline")},
         )
     file_path = get_verified_file_path(img.file_path)
     return FileResponse(

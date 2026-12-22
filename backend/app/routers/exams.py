@@ -36,7 +36,7 @@ from app.services.file_service import (
 )
 from app.services.notification_service import notify_users
 from app.services.pdf_parser_service import extract_questions_from_pdf
-from app.utils.helpers import ensure_utc, utc_now
+from app.utils.helpers import content_disposition_header, ensure_utc, utc_now
 
 router = APIRouter(prefix="/exams", tags=["Examinations"])
 
@@ -502,7 +502,7 @@ def download_question_paper_file(
         return Response(
             content=exam.question_paper.file_data,
             media_type=exam.question_paper.content_type,
-            headers={"Content-Disposition": f'inline; filename="{exam.question_paper.original_filename}"'},
+            headers={"Content-Disposition": content_disposition_header(exam.question_paper.original_filename, "inline")},
         )
     file_path = get_verified_file_path(exam.question_paper.file_path)
     return FileResponse(
@@ -653,7 +653,7 @@ def download_solution_paper_file(
         return Response(
             content=exam.solution_paper.file_data,
             media_type=exam.solution_paper.content_type,
-            headers={"Content-Disposition": f'inline; filename="{exam.solution_paper.original_filename}"'},
+            headers={"Content-Disposition": content_disposition_header(exam.solution_paper.original_filename, "inline")},
         )
     file_path = get_verified_file_path(exam.solution_paper.file_path)
     return FileResponse(
