@@ -30,7 +30,7 @@ def _register_student(client, email="stu1@test.com"):
     return auth_headers(r.json()["access_token"])
 
 
-def test_solution_pdf_strict_lock_and_instant_unlock(test_env):
+def test_solution_pdf_locked_until_teacher_publishes(test_env):
     client = test_env
     t_hdr = _login(client, "superadmin@test.com", "SuperAdmin123!")
     s_hdr = _register_student(client, "stu_sol@test.com")
@@ -73,7 +73,7 @@ def test_solution_pdf_strict_lock_and_instant_unlock(test_env):
     r_during = client.get(f"/api/exams/{exam_id}/solution-paper/file", headers=s_hdr)
     assert r_during.status_code == 403
 
-    # 3. Student uploads answer photo & finalizes submission -> INSTANTLY unlocked
+    # 3. Student uploads answer photo & finalizes submission -> STILL locked until teacher publishes!
     img_r = client.post(
         f"/api/submissions/{sub_id}/images",
         headers=s_hdr,
@@ -83,17 +83,29 @@ def test_solution_pdf_strict_lock_and_instant_unlock(test_env):
     fin_r = client.post(f"/api/submissions/{sub_id}/submit", headers=s_hdr)
     assert fin_r.status_code == 200, fin_r.text
 
-    r_after = client.get(f"/api/exams/{exam_id}/solution-paper/file", headers=s_hdr)
-    assert r_after.status_code == 200
-    assert r_after.content == pdf_bytes
+    r_after_submit = client.get(f"/api/exams/{exam_id}/solution-paper/file", headers=s_hdr)
+    assert r_after_submit.status_code == 403
 
     # 4. Evaluation workspace includes student_phone for 1-click WhatsApp share
     ws = client.get(f"/api/submissions/{sub_id}/evaluation", headers=t_hdr)
     assert ws.status_code == 200
     assert ws.json()["student_phone"] == "01711223344"
 
+    # 5. Teacher publishes result -> NOW Solution PDF unlocks for the student!
+    pub_r = client.post(
+        f"/api/submissions/{sub_id}/publish-result",
+        headers=t_hdr,
+        json={"show_annotated_sheets": True},
+    )
+    assert pub_r.status_code == 200, pub_r.text
+    assert pub_r.json()["is_published"] is True
 
-def test_mcq_excel_import_negative_marking_and_instant_result(test_env):
+    r_after_publish = client.get(f"/api/exams/{exam_id}/solution-paper/file", headers=s_hdr)
+    assert r_after_publish.status_code == 200
+    assert r_after_publish.content == pdf_bytes
+
+
+def test_mcq_excel_import_negative_marking_and_teacher_publish(test_env):
     client = test_env
     t_hdr = _login(client, "superadmin@test.com", "SuperAdmin123!")
     s_hdr = _register_student(client, "stu_mcq@test.com")
@@ -166,23 +178,60 @@ def test_mcq_excel_import_negative_marking_and_instant_result(test_env):
         },
     )
     assert sub_res.status_code == 200, sub_res.text
-    data = sub_res.json()
-    assert data["correct_count"] == 1
-    assert data["wrong_count"] == 1
-    assert data["unanswered_count"] == 1
-    assert data["total_obtained_marks"] == 0.75
-    assert data["total_max_marks"] == 3.0
-    assert data["percentage"] == 25.0
+    pending = sub_res.json()
+    assert pending["is_published"] is False
+    assert pending["status"] == "submitted"
+    assert pending["answered_count"] == 2
+    assert pending["unanswered_count"] == 1
+    assert "total_obtained_marks" not in pending
+    assert "review" not in pending
 
-    # Student sees published MCQ result in /api/student/results & gets notification
+    # Before teacher publishes: student CANNOT see review or results
+    assert client.get(f"/api/submissions/{sub_id}/mcq/review", headers=s_hdr).status_code == 403
+    assert client.get("/api/student/results", headers=s_hdr).json() == []
+    notifs_before = client.get("/api/notifications", headers=s_hdr).json()
+    assert any("MCQ Submitted" in n["title"] for n in notifs_before)
+    assert not any("Result Published" in n["title"] for n in notifs_before)
+
+    # Teacher CAN inspect full MCQ analytics & evaluation workspace before publishing
+    t_ws = client.get(f"/api/submissions/{sub_id}/evaluation", headers=t_hdr)
+    assert t_ws.status_code == 200
+    assert t_ws.json()["exam_type"] == "mcq"
+    assert t_ws.json()["is_published"] is False
+    assert t_ws.json()["total_obtained_marks"] == 0.75
+
+    t_rev = client.get(f"/api/submissions/{sub_id}/mcq/review", headers=t_hdr)
+    assert t_rev.status_code == 200
+    t_data = t_rev.json()
+    assert t_data["correct_count"] == 1
+    assert t_data["wrong_count"] == 1
+    assert t_data["unanswered_count"] == 1
+    assert t_data["total_obtained_marks"] == 0.75
+    assert t_data["total_max_marks"] == 3.0
+    assert t_data["percentage"] == 25.0
+
+    # Teacher clicks Publish Result -> preserves exact 0.75 MCQ score & notifies student!
+    pub = client.post(
+        f"/api/submissions/{sub_id}/publish-result",
+        headers=t_hdr,
+        json={"show_annotated_sheets": False},
+    )
+    assert pub.status_code == 200, pub.text
+    assert pub.json()["is_published"] is True
+    assert pub.json()["total_obtained_marks"] == 0.75
+    assert pub.json()["percentage"] == 25.0
+
+    # NOW student sees published MCQ result, review, & notification
     res_list = client.get("/api/student/results", headers=s_hdr)
     assert res_list.status_code == 200
-    assert any(r["exam_id"] == exam_id and r["exam_type"] == "mcq" for r in res_list.json())
+    assert any(r["exam_id"] == exam_id and r["exam_type"] == "mcq" and r["total_obtained_marks"] == 0.75 for r in res_list.json())
 
-    notifs = client.get("/api/notifications", headers=s_hdr)
-    assert notifs.status_code == 200
-    assert any("MCQ Result Ready" in n["title"] for n in notifs.json())
+    s_rev = client.get(f"/api/submissions/{sub_id}/mcq/review", headers=s_hdr)
+    assert s_rev.status_code == 200
+    assert s_rev.json()["total_obtained_marks"] == 0.75
 
+    notifs_after = client.get("/api/notifications", headers=s_hdr).json()
+    assert any("Result Published" in n["title"] for n in notifs_after)
 
 
 def test_practice_exam_unlimited_retakes_and_teacher_analytics(test_env):
@@ -224,10 +273,9 @@ def test_practice_exam_unlimited_retakes_and_teacher_analytics(test_env):
     ).json()
 
     # Practice is locked BEFORE official final submission
-    r_locked = client.get(f"/api/student/practice/exams/{exam_id}/mcq/questions", headers=s_hdr)
-    assert r_locked.status_code == 403
+    assert client.get(f"/api/student/practice/exams/{exam_id}/mcq/questions", headers=s_hdr).status_code == 403
 
-    # Official submission: 1 right, 1 wrong -> 0.75 / 2
+    # Official submission: 1 right, 1 wrong -> 0.75 / 2 (pending publication)
     sub_id = client.post(f"/api/exams/{exam_id}/submissions", headers=s_hdr).json()["id"]
     off = client.post(
         f"/api/submissions/{sub_id}/mcq/submit",
@@ -238,9 +286,20 @@ def test_practice_exam_unlimited_retakes_and_teacher_analytics(test_env):
         ]},
     )
     assert off.status_code == 200
-    assert off.json()["total_obtained_marks"] == 0.75
+    assert off.json()["is_published"] is False
 
-    # Exam now appears automatically in Practice Exams!
+    # Practice is STILL locked until teacher publishes official result (prevents answer leakage!)
+    assert client.get(f"/api/student/practice/exams/{exam_id}/mcq/questions", headers=s_hdr).status_code == 403
+    assert client.get("/api/student/practice/exams", headers=s_hdr).json() == []
+
+    # Teacher publishes result -> Practice mode unlocks!
+    pub = client.post(
+        f"/api/submissions/{sub_id}/publish-result",
+        headers=t_hdr,
+        json={"show_annotated_sheets": False},
+    )
+    assert pub.status_code == 200
+
     p_exams = client.get("/api/student/practice/exams", headers=s_hdr).json()
     assert len(p_exams) == 1
     assert p_exams[0]["exam_id"] == exam_id

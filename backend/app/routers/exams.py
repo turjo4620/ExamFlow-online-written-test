@@ -638,21 +638,22 @@ def download_solution_paper_file(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Stream official solution PDF/Image. Strictly locked for students until they finalize submission."""
+    """Stream official solution PDF/Image. Strictly locked for students until their result is published by the teacher."""
     exam = _get_exam_or_404(db, exam_id)
     if current_user.role == UserRole.STUDENT:
         sub = (
             db.query(Submission)
+            .options(joinedload(Submission.result))
             .filter(
                 Submission.exam_id == exam.id,
                 Submission.student_id == current_user.id,
             )
             .first()
         )
-        if not sub or sub.status == SubmissionStatus.IN_PROGRESS:
+        if not sub or sub.status != SubmissionStatus.PUBLISHED or not (sub.result and sub.result.is_published):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Solution paper is locked until you finalize your exam submission.",
+                detail="Solution paper is locked until your teacher publishes your result.",
             )
     elif current_user.role == UserRole.TEACHER and exam.teacher_id != current_user.id:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized.")

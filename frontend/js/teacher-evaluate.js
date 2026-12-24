@@ -117,7 +117,9 @@ async function renderMcqEvaluationView(subId) {
   document.getElementById('question-review-section').style.display = 'none';
   document.getElementById('save-ann-btn').style.display = 'none';
   document.getElementById('save-draft-btn').style.display = 'none';
-  document.getElementById('publish-result-btn').style.display = 'none';
+  const pubBtn = document.getElementById('publish-result-btn');
+  pubBtn.style.display = 'inline-flex';
+  pubBtn.textContent = wsData.is_published ? '✅ Published (Re-publish)' : 'Publish Result';
   document.getElementById('print-report-btn').style.display = 'inline-flex';
 
   const host = document.getElementById('mcq-analytics-view');
@@ -138,7 +140,19 @@ async function renderMcqEvaluationView(subId) {
       .filter((it) => it.marks_awarded < 0)
       .reduce((acc, it) => acc + Math.abs(it.marks_awarded), 0);
 
+    const pendingBannerHtml = !wsData.is_published
+      ? `<div class="card mb-4" style="border-left:4px solid #f59e0b;padding:14px 18px;background:rgba(245,158,11,0.08);">
+           <div class="flex justify-between items-center" style="flex-wrap:wrap;gap:10px;">
+             <div>
+               <strong style="color:#fbbf24;">⏳ Result Pending Publication</strong>
+               <div class="text-sm text-muted" style="margin-top:2px;">Only visible to you. The student sees "Result Pending" until you click <strong>Publish Result</strong> above.</div>
+             </div>
+           </div>
+         </div>`
+      : '';
+
     host.innerHTML = `
+      ${pendingBannerHtml}
       <!-- Clean Screenshot-Ready Summary Card -->
       <div class="card mb-4" style="padding:22px;">
         <div class="flex justify-between items-center mb-4" style="flex-wrap:wrap;gap:12px;border-bottom:1px solid var(--border);padding-bottom:14px;">
@@ -785,20 +799,33 @@ async function saveEvaluation(markEvaluated = false) {
 }
 
 async function publishResult() {
+  if (!wsData) return;
+  const isMcq = wsData.exam_type === 'mcq';
   const ok = await confirmDialog(
-    'Publish Result',
-    'Publish this evaluation to the student? They will immediately see their marks, feedback, and (if enabled) annotated answer sheets.',
+    isMcq ? 'Publish MCQ Result' : 'Publish Result',
+    isMcq
+      ? 'Publish this MCQ result to the student? They will receive a notification and unlock their score, answer breakdown, and official solution (if attached).'
+      : 'Publish this evaluation to the student? They will receive a notification and immediately unlock their marks, feedback, official solution PDF (if attached), and (if enabled) annotated answer sheets.',
     'Publish Now'
   );
   if (!ok) return;
-  const saved = await saveEvaluation(true);
-  if (!saved) return;
+
+  if (!isMcq) {
+    const saved = await saveEvaluation(false);
+    if (!saved) return;
+  }
+
   try {
     wsData = await api.post(`/submissions/${wsData.submission_id}/publish-result`, {
-      show_annotated_sheets: document.getElementById('show-annotated-toggle').checked,
+      show_annotated_sheets: isMcq ? false : document.getElementById('show-annotated-toggle').checked,
     });
     document.getElementById('eval-status-badge').innerHTML = statusBadge(wsData.status);
-    showToast('Result published to student!', 'success');
+    const pubBtn = document.getElementById('publish-result-btn');
+    if (pubBtn) pubBtn.textContent = '✅ Published (Re-publish)';
+    showToast(isMcq ? 'MCQ result published to student!' : 'Result published to student!', 'success');
+    if (isMcq) {
+      await renderMcqEvaluationView(wsData.submission_id);
+    }
   } catch (err) {
     showToast(err.message, 'error');
   }
@@ -807,15 +834,26 @@ async function publishResult() {
 
 function shareResultOnWhatsApp() {
   if (!wsData) return;
-  let sum = 0;
-  document.querySelectorAll('.q-mark-input').forEach((inp) => {
-    const v = parseFloat(inp.value);
-    if (!isNaN(v)) sum += v;
-  });
-  const obtained = Math.round(sum * 100) / 100;
-  const max = wsData.total_max_marks || 0;
-  const pct = max > 0 ? Math.min(100, Math.round((obtained / max) * 10000) / 100) : 0;
-  const grade = computeGradeJS(pct);
+  let obtained = 0;
+  let max = wsData.total_max_marks || 0;
+  let pct = 0;
+  let grade = wsData.grade || 'F';
+  if (wsData.exam_type === 'mcq') {
+    const src = mcqReviewCache || wsData;
+    obtained = src.total_obtained_marks ?? 0;
+    max = src.total_max_marks ?? max;
+    pct = src.percentage ?? 0;
+    grade = src.grade || computeGradeJS(pct);
+  } else {
+    let sum = 0;
+    document.querySelectorAll('.q-mark-input').forEach((inp) => {
+      const v = parseFloat(inp.value);
+      if (!isNaN(v)) sum += v;
+    });
+    obtained = Math.round(sum * 100) / 100;
+    pct = max > 0 ? Math.min(100, Math.round((obtained / max) * 10000) / 100) : 0;
+    grade = computeGradeJS(pct);
+  }
   const overall = (document.getElementById('fb-overall')?.value || wsData.overall_comments || '').trim();
   const resultUrl = wsData.result_id
     ? `${window.location.origin}/pages/student-results.html?result_id=${wsData.result_id}`

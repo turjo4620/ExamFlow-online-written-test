@@ -66,3 +66,16 @@ class McqSubmitResultOut(BaseModel):
     published_at: Optional[datetime] = None
     has_solution_paper: bool = False
     review: List[McqReviewItem] = []
+
+
+class McqSubmitPendingOut(BaseModel):
+    submission_id: int
+    exam_id: int
+    exam_title: str
+    status: str = "submitted"
+    is_published: bool = False
+    total_questions: int
+    answered_count: int
+    unanswered_count: int
+    submitted_at: datetime
+    message: str = "Your MCQ submission has been received. Your result is pending and you will be notified once your teacher publishes it."

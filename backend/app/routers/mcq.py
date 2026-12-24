@@ -27,6 +27,7 @@ from app.schemas.mcq import (
     McqQuestionTeacherOut,
     McqReviewItem,
     McqSubmitRequest,
+    McqSubmitPendingOut,
     McqSubmitResultOut,
 )
 from app.services.audit_service import log_activity
@@ -366,14 +367,14 @@ def _build_mcq_review_out(sub: Submission, exam: Exam, res: Result) -> McqSubmit
     )
 
 
-@router.post("/submissions/{submission_id}/mcq/submit", response_model=McqSubmitResultOut)
+@router.post("/submissions/{submission_id}/mcq/submit", response_model=McqSubmitPendingOut)
 def submit_mcq_answers(
     submission_id: int,
     payload: McqSubmitRequest,
     student: User = StudentOnly,
     db: Session = Depends(get_db),
 ):
-    """Submit MCQ answers, auto-grade with negative marking, and immediately publish the result."""
+    """Submit MCQ answers and auto-grade privately. Result stays pending until the teacher publishes it."""
     sub = (
         db.query(Submission)
         .options(
@@ -455,7 +456,7 @@ def submit_mcq_answers(
     final_score = max(0.0, round(raw_score, 2))
     total_obt, pct, grade = compute_score_summary(final_score, max_marks)
 
-    sub.status = SubmissionStatus.PUBLISHED
+    sub.status = SubmissionStatus.SUBMITTED
     sub.submitted_at = now
 
     res = sub.result
@@ -467,8 +468,8 @@ def submit_mcq_answers(
             percentage=pct,
             grade=grade,
             show_annotated_sheets=False,
-            is_published=True,
-            published_at=now,
+            is_published=False,
+            published_at=None,
         )
         db.add(res)
     else:
@@ -477,18 +478,21 @@ def submit_mcq_answers(
         res.percentage = pct
         res.grade = grade
         res.show_annotated_sheets = False
-        res.is_published = True
-        res.published_at = now
+        res.is_published = False
+        res.published_at = None
 
     db.flush()
+
+    answered_cnt = sum(1 for r in new_responses if r.selected_option is not None)
+    unanswered_cnt = len(exam.mcq_questions) - answered_cnt
 
     create_notification(
         db,
         user_id=student.id,
-        notif_type=NotificationType.RESULT_PUBLISHED,
-        title=f"MCQ Result Ready: {exam.title}",
-        message=f"You scored {total_obt:g} / {max_marks:g} ({pct:g}%, Grade {grade}).",
-        link=f"/pages/student-results.html?result_id={res.id}",
+        notif_type=NotificationType.SUBMISSION_SUCCESS,
+        title=f"MCQ Submitted: {exam.title}",
+        message="Your answers were received. Your result is pending and you will be notified once your teacher publishes it.",
+        link="/pages/student-dashboard.html",
         user_email=student.email,
     )
     log_activity(
@@ -497,22 +501,21 @@ def submit_mcq_answers(
         user_id=student.id,
         entity_type="submission",
         entity_id=sub.id,
-        details=f"Auto-graded MCQ submission #{sub.id} ({total_obt:g}/{max_marks:g}, {pct:g}%).",
+        details=f"Auto-graded MCQ submission #{sub.id} ({total_obt:g}/{max_marks:g}, {pct:g}%) — awaiting teacher publication.",
     )
     db.commit()
 
-    sub = (
-        db.query(Submission)
-        .options(
-            joinedload(Submission.exam).selectinload(Exam.mcq_questions),
-            joinedload(Submission.exam).joinedload(Exam.solution_paper),
-            selectinload(Submission.mcq_responses),
-            joinedload(Submission.result),
-        )
-        .filter(Submission.id == submission_id)
-        .first()
+    return McqSubmitPendingOut(
+        submission_id=sub.id,
+        exam_id=exam.id,
+        exam_title=exam.title,
+        status=sub.status.value,
+        is_published=False,
+        total_questions=len(exam.mcq_questions),
+        answered_count=answered_cnt,
+        unanswered_count=unanswered_cnt,
+        submitted_at=now,
     )
-    return _build_mcq_review_out(sub, sub.exam, sub.result)
 
 
 @router.get("/submissions/{submission_id}/mcq/review", response_model=McqSubmitResultOut)
@@ -538,10 +541,10 @@ def get_mcq_review(
     if current_user.role == UserRole.STUDENT:
         if sub.student_id != current_user.id:
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized.")
-        if sub.status == SubmissionStatus.IN_PROGRESS:
+        if sub.status != SubmissionStatus.PUBLISHED or not (sub.result and sub.result.is_published):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="MCQ review is locked until you submit the examination.",
+                detail="Your MCQ result is pending. Detailed answers and score will unlock once your teacher publishes the result.",
             )
     elif current_user.role == UserRole.TEACHER and sub.exam.teacher_id != current_user.id:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized.")

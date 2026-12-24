@@ -338,7 +338,7 @@ async function openPaperModal(examId) {
   const hasSol = activeExamForPaper.has_solution_paper;
   solInfo.textContent = hasSol
     ? `Current solution: ${activeExamForPaper.solution_paper.original_filename} (${Math.round(activeExamForPaper.solution_paper.file_size_bytes / 1024)} KB)`
-    : 'No solution PDF uploaded yet (optional — students can view it immediately after submitting).';
+    : 'No solution PDF uploaded yet (optional — unlocks for students only after you publish their result).';
   document.getElementById('sol-preview-btn').style.display = hasSol ? 'inline-flex' : 'none';
   document.getElementById('sol-remove-btn').style.display = hasSol ? 'inline-flex' : 'none';
 
@@ -543,7 +543,7 @@ async function uploadSolutionPaper() {
   fd.append('file', file);
   try {
     await api.uploadWithProgress(`/exams/${activeExamForPaper.id}/solution-paper`, fd);
-    showToast('Official Solution PDF uploaded! Students will unlock it right after submission.', 'success');
+    showToast('Official Solution PDF uploaded! It will unlock for each student once you publish their result.', 'success');
     document.getElementById('sol-file-input').value = '';
     await loadExams();
     openPaperModal(activeExamForPaper.id);

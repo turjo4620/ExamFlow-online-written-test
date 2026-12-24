@@ -43,8 +43,10 @@ def _load_submission_for_eval(db: Session, submission_id: int, teacher: User) ->
         db.query(Submission)
         .options(
             joinedload(Submission.exam).selectinload(Exam.questions),
+            joinedload(Submission.exam).selectinload(Exam.mcq_questions),
             joinedload(Submission.student).joinedload(User.student_profile),
             selectinload(Submission.images),
+            selectinload(Submission.mcq_responses),
             selectinload(Submission.question_evaluations).joinedload(QuestionEvaluation.exam_question),
             selectinload(Submission.annotations),
             joinedload(Submission.result),
@@ -85,8 +87,20 @@ def _build_workspace_out(sub: Submission) -> EvaluationWorkspaceOut:
             )
         )
 
-    total_obt, pct, grade = compute_score_summary(obtained, exam.total_marks)
     res = sub.result
+    if (exam.exam_type or "written") == "mcq":
+        if res is not None:
+            total_obt = res.total_obtained_marks
+            max_marks_ws = res.total_max_marks
+            pct = res.percentage
+            grade = res.grade or "F"
+        else:
+            raw_mcq = sum(r.marks_awarded for r in sub.mcq_responses)
+            max_marks_ws = round(sum(q.marks for q in exam.mcq_questions), 2) or exam.total_marks
+            total_obt, pct, grade = compute_score_summary(max(0.0, round(raw_mcq, 2)), max_marks_ws)
+    else:
+        max_marks_ws = exam.total_marks
+        total_obt, pct, grade = compute_score_summary(obtained, max_marks_ws)
 
     return EvaluationWorkspaceOut(
         submission_id=sub.id,
@@ -111,7 +125,7 @@ def _build_workspace_out(sub: Submission) -> EvaluationWorkspaceOut:
         question_evaluations=q_evals,
         annotations=[AnnotationOut.model_validate(a) for a in sub.annotations],
         total_obtained_marks=total_obt,
-        total_max_marks=exam.total_marks,
+        total_max_marks=max_marks_ws,
         percentage=pct,
         grade=res.grade if res and res.grade else grade,
         overall_comments=res.overall_comments if res else None,
@@ -368,13 +382,19 @@ def publish_result(
     sub = _load_submission_for_eval(db, submission_id, teacher)
     exam = sub.exam
 
-    total_awarded = sum(qe.awarded_marks for qe in sub.question_evaluations)
-    if total_awarded > exam.total_marks + 1e-6:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Total awarded marks exceed examination maximum marks.",
-        )
-    total_obt, pct, grade = compute_score_summary(total_awarded, exam.total_marks)
+    if (exam.exam_type or "written") == "mcq":
+        raw_mcq = sum(r.marks_awarded for r in sub.mcq_responses)
+        max_marks = round(sum(q.marks for q in exam.mcq_questions), 2) or exam.total_marks
+        total_obt, pct, grade = compute_score_summary(max(0.0, round(raw_mcq, 2)), max_marks)
+    else:
+        total_awarded = sum(qe.awarded_marks for qe in sub.question_evaluations)
+        max_marks = exam.total_marks
+        if total_awarded > max_marks + 1e-6:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Total awarded marks exceed examination maximum marks.",
+            )
+        total_obt, pct, grade = compute_score_summary(total_awarded, max_marks)
 
     res = sub.result
     if not res:
@@ -382,18 +402,22 @@ def publish_result(
             submission_id=sub.id,
             evaluated_by_id=teacher.id,
             total_obtained_marks=total_obt,
-            total_max_marks=exam.total_marks,
+            total_max_marks=max_marks,
             percentage=pct,
             grade=grade,
+            show_annotated_sheets=(exam.exam_type or "written") != "mcq",
         )
         db.add(res)
     else:
+        res.evaluated_by_id = teacher.id
         res.total_obtained_marks = total_obt
-        res.total_max_marks = exam.total_marks
+        res.total_max_marks = max_marks
         res.percentage = pct
         res.grade = grade
 
-    if payload and payload.show_annotated_sheets is not None:
+    if (exam.exam_type or "written") == "mcq":
+        res.show_annotated_sheets = False
+    elif payload and payload.show_annotated_sheets is not None:
         res.show_annotated_sheets = payload.show_annotated_sheets
 
     res.is_published = True
@@ -406,7 +430,7 @@ def publish_result(
         user_id=sub.student_id,
         notif_type=NotificationType.RESULT_PUBLISHED,
         title=f"Result Published: {exam.title}",
-        message=f"You scored {total_obt:g} / {exam.total_marks:g} ({pct:g}%, Grade {grade}).",
+        message=f"You scored {total_obt:g} / {max_marks:g} ({pct:g}%, Grade {grade}).",
         link=f"/pages/student-results.html?result_id={res.id}",
         user_email=sub.student.email if sub.student else None,
     )

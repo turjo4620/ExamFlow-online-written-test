@@ -75,7 +75,7 @@ async function loadExamAndState(examId) {
       document.getElementById('mcq-exam-container').style.display = 'block';
       if (currentExam.my_submission_id || (currentExam.time_phase === 'active' && currentExam.status === 'published')) {
         const startText = document.querySelector('#start-exam-box p');
-        if (startText) startText.textContent = 'Select the best option (A, B, C, or D) for each question. Submit to see your instant score, explanations, and official solution.';
+        if (startText) startText.textContent = 'Select the best option (A, B, C, or D) for each question. Once submitted, your result will be published by your teacher and you will be notified.';
         const startBtn = document.getElementById('start-exam-btn');
         if (startBtn) startBtn.textContent = 'Start MCQ Examination';
       }
@@ -211,6 +211,30 @@ async function renderSerialQuestions() {
     : [{ id: null, question_number: 1, label: 'Answer Sheet', question_text: 'Upload your handwritten answer pages for this examination.', max_marks: currentExam.total_marks }];
 
   container.innerHTML = '';
+
+  if (!isPreviewMode && currentSubmission && currentSubmission.status !== 'in_progress') {
+    const banner = document.createElement('div');
+    banner.className = 'card mb-4';
+    if (currentSubmission.is_published) {
+      banner.style.borderLeft = '4px solid #10b981';
+      banner.innerHTML = `
+        <div class="flex justify-between items-center" style="flex-wrap:wrap;gap:12px;">
+          <div>
+            <strong style="font-size:1rem;">✅ Result Published</strong>
+            <div class="text-sm text-muted" style="margin-top:3px;">Your teacher has published your result and unlocked the Official Solution PDF (if attached).</div>
+          </div>
+          <a class="btn btn-success btn-sm" href="/pages/student-results.html?result_id=${currentSubmission.result_id}">View Published Result</a>
+        </div>`;
+    } else {
+      banner.style.borderLeft = '4px solid #f59e0b';
+      banner.innerHTML = `
+        <div>
+          <strong style="font-size:1rem;">⏳ Submission Received — Result Pending</strong>
+          <div class="text-sm text-muted" style="margin-top:4px;">Your handwritten answer sheet has been submitted successfully. Your result will be published soon by your teacher, and you will be notified once it is ready. The Official Solution PDF (if attached) will also unlock once your result is published.</div>
+        </div>`;
+    }
+    container.appendChild(banner);
+  }
 
   for (const q of questions) {
     const qImages = currentSubmission
@@ -593,17 +617,20 @@ function renderSolutionCard() {
   card.style.display = 'block';
   const statusEl = document.getElementById('solution-paper-status');
   const btn = document.getElementById('view-solution-btn');
-  const unlocked = isPreviewMode || (currentSubmission && currentSubmission.status !== 'in_progress');
+  const unlocked = isPreviewMode || (currentSubmission && currentSubmission.is_published);
 
   if (unlocked) {
     statusEl.textContent = isPreviewMode
-      ? 'Teacher preview: Official Solution PDF is attached and will unlock for students ONLY after final submission.'
-      : '✅ Submission locked! Click below to view or download the official Answer / Solution PDF.';
+      ? 'Teacher preview: Official Solution PDF is attached and will unlock for students ONLY after you publish their result.'
+      : '✅ Result published! Click below to view or download the official Answer / Solution PDF.';
     btn.style.display = 'inline-flex';
     btn.textContent = '📘 Show Answer / Solution PDF';
     btn.onclick = openSolutionPaper;
+  } else if (currentSubmission && currentSubmission.status !== 'in_progress') {
+    statusEl.textContent = '⏳ Submission received. This Official Solution PDF is locked until your teacher publishes your result.';
+    btn.style.display = 'none';
   } else {
-    statusEl.textContent = '🔒 Locked during the exam. This Answer / Solution PDF will unlock immediately after your final submission.';
+    statusEl.textContent = '🔒 Locked during the exam. This Official Solution PDF will unlock once your teacher publishes your result.';
     btn.style.display = 'none';
   }
 }
@@ -646,14 +673,18 @@ async function renderMcqWorkspace() {
     return;
   }
 
-  // Already submitted -> show instant full MCQ review!
+  // Already submitted -> show Pending card until teacher publishes; show full review once published
   if (!isPreviewMode && currentSubmission && currentSubmission.status !== 'in_progress') {
+    if (!currentSubmission.is_published) {
+      renderMcqPendingState(container, null);
+      return;
+    }
     container.innerHTML = '<div class="spinner"></div>';
     try {
       const reviewData = await api.get(`/submissions/${currentSubmission.id}/mcq/review`);
       renderMcqReview(container, reviewData);
     } catch (err) {
-      container.innerHTML = `<div class="empty-state">${escapeHtml(err.message)}</div>`;
+      renderMcqPendingState(container, { message: err.message });
     }
     return;
   }
@@ -702,7 +733,7 @@ async function renderMcqWorkspace() {
             <strong id="mcq-answered-count">0 / ${mcqQuestions.length} questions answered</strong>
             <div class="text-sm text-muted">${isPreviewMode ? 'Teacher Preview Mode — you can test clicking options, but submission is disabled.' : 'Unanswered questions carry 0 marks (no negative marking).'}</div>
           </div>
-          <button class="btn btn-success" id="mcq-submit-btn" ${isPreviewMode ? 'disabled' : ''}>${isPreviewMode ? 'Submit Disabled in Preview' : 'Submit MCQ Exam & See Instant Result'}</button>
+          <button class="btn btn-success" id="mcq-submit-btn" ${isPreviewMode ? 'disabled' : ''}>${isPreviewMode ? 'Submit Disabled in Preview' : 'Submit MCQ Examination'}</button>
         </div>
       </div>`;
 
@@ -758,23 +789,47 @@ async function submitMcqExam() {
 
   const btn = document.getElementById('mcq-submit-btn');
   btn.disabled = true;
-  btn.textContent = 'Grading...';
+  btn.textContent = 'Submitting...';
   try {
     const answers = mcqQuestions.map((q) => ({
       mcq_question_id: q.id,
       selected_option: mcqSelected.get(q.id) || null,
     }));
-    const reviewData = await api.post(`/submissions/${currentSubmission.id}/mcq/submit`, { answers });
-    currentSubmission.status = 'published';
-    document.getElementById('sub-status-badge').innerHTML = statusBadge('published');
-    showToast(`MCQ graded! You scored ${reviewData.total_obtained_marks} / ${reviewData.total_max_marks} (${reviewData.percentage}%).`, 'success');
+    const pendingData = await api.post(`/submissions/${currentSubmission.id}/mcq/submit`, { answers });
+    currentSubmission.status = pendingData.status || 'submitted';
+    currentSubmission.is_published = false;
+    document.getElementById('sub-status-badge').innerHTML = statusBadge(currentSubmission.status);
+    showToast('MCQ submitted! Your result will be published soon and you will be notified.', 'success');
     renderSolutionCard();
-    renderMcqReview(document.getElementById('mcq-exam-container'), reviewData);
+    renderMcqPendingState(document.getElementById('mcq-exam-container'), pendingData);
   } catch (err) {
     showToast(err.message, 'error');
     btn.disabled = false;
-    btn.textContent = 'Submit MCQ Exam & See Instant Result';
+    btn.textContent = 'Submit MCQ Examination';
   }
+}
+
+
+function renderMcqPendingState(container, data) {
+  const answeredLine = data && typeof data.answered_count === 'number'
+    ? `<div class="flex gap-2 mt-3" style="justify-content:center;flex-wrap:wrap;">
+         <span class="badge badge-primary">Answered: ${data.answered_count} / ${data.total_questions}</span>
+         <span class="badge badge-neutral">Unanswered: ${data.unanswered_count}</span>
+       </div>`
+    : '';
+  const msg = (data && data.message)
+    ? data.message
+    : 'Your MCQ answers have been submitted and locked. Your result will be published soon by your teacher, and you will be notified as soon as it is ready.';
+  container.innerHTML = `
+    <div class="card mb-4" style="border-left:4px solid #f59e0b;text-align:center;padding:34px 24px;">
+      <div style="font-size:2.2rem;margin-bottom:8px;">⏳</div>
+      <h3 class="card-title" style="margin:0 0 8px;">Submission Received — Result Pending</h3>
+      <p class="text-muted" style="max-width:560px;margin:0 auto;line-height:1.6;">${escapeHtml(msg)}</p>
+      ${answeredLine}
+      <div class="mt-4">
+        <a class="btn btn-primary btn-sm" href="/pages/student-dashboard.html">← Back to Dashboard</a>
+      </div>
+    </div>`;
 }
 
 function renderMcqReview(container, data) {

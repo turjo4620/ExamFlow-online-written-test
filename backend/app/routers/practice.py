@@ -40,14 +40,14 @@ def _get_finalized_submission(db: Session, student_id: int, exam_id: int) -> Sub
         .filter(
             Submission.student_id == student_id,
             Submission.exam_id == exam_id,
-            Submission.status != SubmissionStatus.IN_PROGRESS,
+            Submission.status == SubmissionStatus.PUBLISHED,
         )
         .first()
     )
-    if not sub:
+    if not sub or not (sub.result and sub.result.is_published):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Practice mode unlocks only after you complete your official final submission for this exam.",
+            detail="Practice mode unlocks once your teacher publishes your official exam result.",
         )
     return sub
 
@@ -69,7 +69,7 @@ def list_student_practice_exams(
         )
         .filter(
             Submission.student_id == student.id,
-            Submission.status != SubmissionStatus.IN_PROGRESS,
+            Submission.status == SubmissionStatus.PUBLISHED,
         )
         .order_by(Submission.submitted_at.desc().nullslast(), Submission.id.desc())
         .all()
@@ -87,6 +87,8 @@ def list_student_practice_exams(
 
     items: List[PracticeExamItem] = []
     for s in subs:
+        if not (s.result and s.result.is_published):
+            continue
         exam = s.exam
         p_list = by_exam.get(exam.id, [])
         best = max(p_list, key=lambda x: (x.total_obtained_marks, x.id)) if p_list else None
