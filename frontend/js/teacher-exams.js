@@ -451,28 +451,55 @@ async function viewParticipants(examId) {
   body.innerHTML = '<div class="spinner"></div>';
   document.getElementById('participants-modal').classList.add('open');
   try {
+    const examMeta = examsCache.find((x) => x.id === examId);
+    const defaultMins = examMeta ? Number(examMeta.duration_minutes) || 60 : 60;
     const subs = await api.get(`/exams/${examId}/participants`);
     if (!subs.length) {
       body.innerHTML = '<div class="empty-state">No students have started this examination yet.</div>';
       return;
     }
     body.innerHTML = `
+      <div class="text-sm text-muted mb-3">কোনো স্টুডেন্ট ফাইনাল সাবমিশন দিতে না পারলে বা পুনরায় আপলোড করতে চাইলে <strong>🔄 Reopen / Make Live</strong> বাটনে ক্লিক করে সময় বাড়িয়ে দাও।</div>
       <div class="table-wrap">
         <table class="data-table">
           <thead><tr><th>Student</th><th>Status</th><th>Pages</th><th>Score</th><th>Action</th></tr></thead>
           <tbody>
-            ${subs.map((s) => `
+            ${subs.map((s) => {
+              const reopenedActive = s.reopened_until && new Date(s.reopened_until) > new Date();
+              return `
               <tr>
                 <td><strong>${escapeHtml(s.student_name)}</strong><div class="text-sm text-muted">${escapeHtml(s.student_id_number || '')}</div></td>
-                <td>${statusBadge(s.status)}</td>
+                <td>
+                  ${statusBadge(s.status)}
+                  ${reopenedActive ? `<div class="text-sm" style="color:#6ee7b7;margin-top:3px;">Live until ${formatDateTime(s.reopened_until)}</div>` : ''}
+                </td>
                 <td>${s.image_count}</td>
                 <td>${s.obtained_marks !== null ? `${s.obtained_marks}/${s.exam_total_marks}` : '—'}</td>
-                <td>${s.status !== 'in_progress' ? `<a class="btn btn-primary btn-sm" href="/pages/teacher-evaluate.html?submission_id=${s.id}">Evaluate</a>` : '—'}</td>
-              </tr>`).join('')}
+                <td>
+                  <div class="flex gap-2" style="flex-wrap:wrap;">
+                    ${s.status !== 'in_progress' ? `<a class="btn btn-primary btn-sm" href="/pages/teacher-evaluate.html?submission_id=${s.id}">Evaluate</a>` : ''}
+                    ${!s.is_published ? `<button class="btn btn-success btn-sm" onclick="reopenParticipantSub(${s.id}, ${examId}, ${defaultMins})" title="Make this exam live again for this student">🔄 Reopen</button>` : '<span class="text-sm text-muted">Published</span>'}
+                  </div>
+                </td>
+              </tr>`;
+            }).join('')}
           </tbody>
         </table>
       </div>`;
   } catch (err) { body.innerHTML = `<div class="empty-state">${escapeHtml(err.message)}</div>`; }
+}
+
+async function reopenParticipantSub(subId, examId, defaultMins = 60) {
+  const input = prompt(`এই স্টুডেন্টের জন্য এক্সামটা কত মিনিট লাইভ করতে চাও? (5–10080 মিনিট)`, String(defaultMins));
+  if (input === null) return;
+  const mins = Math.max(5, Math.min(10080, Math.round(Number(input) || defaultMins)));
+  try {
+    await api.post(`/submissions/${subId}/reopen`, { extend_minutes: mins });
+    showToast(`Exam is live again for this student for ${mins} minutes! Notification sent.`, 'success');
+    await viewParticipants(examId);
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
 }
 
 

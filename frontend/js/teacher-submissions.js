@@ -39,7 +39,7 @@ async function loadSubmissions() {
                 <td><strong>${escapeHtml(s.exam_title)}</strong><div class="text-sm text-muted">${escapeHtml(s.exam_subject)}</div></td>
                 <td>${s.image_count}</td>
                 <td class="text-sm">${formatDateTime(s.submitted_at)}</td>
-                <td>${statusBadge(s.status)}</td>
+                <td>${statusBadge(s.status)}${(s.reopened_until && new Date(s.reopened_until) > new Date()) ? `<div class="text-sm" style="color:#6ee7b7;margin-top:3px;">Live until ${formatDateTime(s.reopened_until)}</div>` : ''}</td>
                 <td>${s.obtained_marks !== null ? `<strong>${s.obtained_marks} / ${s.exam_total_marks}</strong> (${s.percentage}%)` : '—'}</td>
                 <td>
                   <div class="flex gap-2">
@@ -59,11 +59,12 @@ async function loadSubmissions() {
 }
 
 async function reopenSub(subId) {
-  const ok = await confirmDialog('Reopen Submission', 'Allow this student to modify and resubmit their answer sheet for 60 minutes?', 'Reopen');
-  if (!ok) return;
+  const input = prompt('Allow this student to access & submit this exam for how many minutes? (5–10080)', '60');
+  if (input === null) return;
+  const mins = Math.max(5, Math.min(10080, Math.round(Number(input) || 60)));
   try {
-    await api.post(`/submissions/${subId}/reopen`, { extend_minutes: 60 });
-    showToast('Submission reopened for 60 minutes.', 'success');
+    await api.post(`/submissions/${subId}/reopen`, { extend_minutes: mins });
+    showToast(`Exam reopened and live for this student for ${mins} minutes!`, 'success');
     await loadSubmissions();
   } catch (err) { showToast(err.message, 'error'); }
 }

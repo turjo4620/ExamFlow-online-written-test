@@ -530,14 +530,22 @@ function updateExamTimer() {
   const startedMs = Date.parse(currentSubmission.started_at || '');
   const durationMs = (Number(currentExam.duration_minutes) || 0) * 60 * 1000;
   const scheduleEndMs = Date.parse(currentExam.end_time || '');
-  const candidateEnds = [];
-  if (!Number.isNaN(startedMs) && durationMs > 0) candidateEnds.push(startedMs + durationMs);
-  if (!Number.isNaN(scheduleEndMs)) candidateEnds.push(scheduleEndMs);
-  if (!candidateEnds.length) {
-    pill.style.display = 'none';
-    return;
+  const reopenedMs = Date.parse(currentSubmission.reopened_until || '');
+  const isReopenedLive = !Number.isNaN(reopenedMs) && reopenedMs > Date.now();
+
+  let deadlineMs = NaN;
+  if (isReopenedLive) {
+    deadlineMs = reopenedMs;
+  } else {
+    const candidateEnds = [];
+    if (!Number.isNaN(startedMs) && durationMs > 0) candidateEnds.push(startedMs + durationMs);
+    if (!Number.isNaN(scheduleEndMs)) candidateEnds.push(scheduleEndMs);
+    if (!candidateEnds.length) {
+      pill.style.display = 'none';
+      return;
+    }
+    deadlineMs = Math.min(...candidateEnds);
   }
-  const deadlineMs = Math.min(...candidateEnds);
 
   const renderTick = () => {
     const remainingSec = Math.floor((deadlineMs - Date.now()) / 1000);
@@ -567,7 +575,7 @@ function updateExamTimer() {
       pill.style.color = '#6ee7b7';
       pill.style.borderColor = 'rgba(16,185,129,0.5)';
     }
-    pill.textContent = `⏱️ Time Left: ${formatCountdown(remainingSec)}`;
+    pill.textContent = isReopenedLive ? `🔄 Reopened • Time Left: ${formatCountdown(remainingSec)}` : `⏱️ Time Left: ${formatCountdown(remainingSec)}`;
   };
 
   stopExamTimer();
