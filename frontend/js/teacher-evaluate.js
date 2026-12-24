@@ -30,6 +30,201 @@ document.addEventListener('DOMContentLoaded', async () => {
   await loadWorkspace(subId);
 });
 
+
+let mcqReviewCache = null;
+let activeMcqFilter = 'all';
+
+function buildDonutSvg(correct, wrong, skipped) {
+  const total = Math.max(1, correct + wrong + skipped);
+  const r = 68;
+  const c = 2 * Math.PI * r;
+  const cLen = (correct / total) * c;
+  const wLen = (wrong / total) * c;
+  const sLen = (skipped / total) * c;
+  const attempted = correct + wrong;
+  const accuracy = attempted > 0 ? Math.round((correct / attempted) * 100) : 0;
+
+  return `
+    <svg viewBox="0 0 180 180" width="180" height="180" style="display:block;flex-shrink:0;" aria-label="MCQ Performance Breakdown Chart">
+      <circle cx="90" cy="90" r="${r}" fill="none" stroke="rgba(148,163,184,0.2)" stroke-width="22"/>
+      ${correct > 0 ? `<circle cx="90" cy="90" r="${r}" fill="none" stroke="#10b981" stroke-width="22" stroke-dasharray="${cLen} ${c}" stroke-dashoffset="0" transform="rotate(-90 90 90)"/>` : ''}
+      ${wrong > 0 ? `<circle cx="90" cy="90" r="${r}" fill="none" stroke="#ef4444" stroke-width="22" stroke-dasharray="${wLen} ${c}" stroke-dashoffset="${-cLen}" transform="rotate(-90 90 90)"/>` : ''}
+      ${skipped > 0 ? `<circle cx="90" cy="90" r="${r}" fill="none" stroke="#64748b" stroke-width="22" stroke-dasharray="${sLen} ${c}" stroke-dashoffset="${-(cLen + wLen)}" transform="rotate(-90 90 90)"/>` : ''}
+      <text x="90" y="85" text-anchor="middle" fill="currentColor" font-size="26" font-weight="800">${accuracy}%</text>
+      <text x="90" y="106" text-anchor="middle" fill="#94a3b8" font-size="11" font-weight="600" letter-spacing="0.06em">ACCURACY</text>
+    </svg>`;
+}
+
+function getOptionText(item, letter) {
+  if (!letter) return '';
+  const map = { A: item.option_a, B: item.option_b, C: item.option_c, D: item.option_d };
+  return map[String(letter).toUpperCase()] || '';
+}
+
+function renderMcqFilterList() {
+  const listWrap = document.getElementById('mcq-review-list');
+  if (!listWrap || !mcqReviewCache) return;
+  const items = (mcqReviewCache.review || []).filter((it) => {
+    if (activeMcqFilter === 'correct') return it.is_correct;
+    if (activeMcqFilter === 'wrong') return !!it.selected_option && !it.is_correct;
+    if (activeMcqFilter === 'skipped') return !it.selected_option;
+    return true;
+  });
+
+  if (!items.length) {
+    listWrap.innerHTML = '<div class="empty-state" style="padding:24px;">No questions match this filter.</div>';
+    return;
+  }
+
+  listWrap.innerHTML = items.map((it) => {
+    const isSkipped = !it.selected_option;
+    const statusLabel = isSkipped ? 'Skipped' : (it.is_correct ? 'Correct' : 'Wrong');
+    const accent = isSkipped ? '#64748b' : (it.is_correct ? '#10b981' : '#ef4444');
+    const badgeCls = isSkipped ? 'badge-neutral' : (it.is_correct ? 'badge-success' : 'badge-danger');
+    const markStr = it.marks_awarded > 0 ? `+${it.marks_awarded}` : (it.marks_awarded < 0 ? `${it.marks_awarded}` : '0');
+    const chosenText = it.selected_option ? `${it.selected_option}) ${getOptionText(it, it.selected_option)}` : 'Not answered';
+    const correctText = `${it.correct_option}) ${getOptionText(it, it.correct_option)}`;
+
+    return `
+      <div style="padding:14px 16px;border-radius:10px;border:1px solid var(--border);border-left:4px solid ${accent};background:var(--surface-alt);margin-bottom:10px;">
+        <div class="flex justify-between items-center mb-2" style="flex-wrap:wrap;gap:8px;">
+          <div class="flex items-center gap-2">
+            <strong style="font-size:0.9rem;">Q${it.question_number}</strong>
+            <span class="badge ${badgeCls}">${statusLabel}</span>
+          </div>
+          <span style="font-weight:700;font-size:0.88rem;color:${accent};">${markStr} / ${it.marks}</span>
+        </div>
+        <div class="mcq-math" style="font-size:0.95rem;margin-bottom:10px;line-height:1.5;">${escapeHtml(it.question_text)}</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;font-size:0.86rem;">
+          <div style="padding:8px 10px;border-radius:7px;background:var(--surface);border:1px solid var(--border);">
+            <div class="text-muted" style="font-size:0.74rem;margin-bottom:2px;">STUDENT ANSWER</div>
+            <div class="mcq-math" style="font-weight:600;color:${accent};">${escapeHtml(chosenText)}</div>
+          </div>
+          <div style="padding:8px 10px;border-radius:7px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.3);">
+            <div class="text-muted" style="font-size:0.74rem;margin-bottom:2px;">CORRECT ANSWER</div>
+            <div class="mcq-math" style="font-weight:600;color:#6ee7b7;">${escapeHtml(correctText)}</div>
+          </div>
+        </div>
+        ${it.explanation ? `<div class="text-sm text-muted mcq-math" style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);"><strong>Explanation:</strong> ${escapeHtml(it.explanation)}</div>` : ''}
+      </div>`;
+  }).join('');
+
+  listWrap.querySelectorAll('.mcq-math').forEach((el) => renderMathSafe(el));
+}
+
+async function renderMcqEvaluationView(subId) {
+  document.getElementById('written-eval-layout').style.display = 'none';
+  document.getElementById('question-review-section').style.display = 'none';
+  document.getElementById('save-ann-btn').style.display = 'none';
+  document.getElementById('save-draft-btn').style.display = 'none';
+  document.getElementById('publish-result-btn').style.display = 'none';
+  document.getElementById('print-report-btn').style.display = 'inline-flex';
+
+  const host = document.getElementById('mcq-analytics-view');
+  host.style.display = 'block';
+  host.innerHTML = '<div class="card"><div class="spinner"></div></div>';
+
+  try {
+    const data = await api.get(`/submissions/${subId}/mcq/review`);
+    mcqReviewCache = data;
+    activeMcqFilter = 'all';
+
+    const total = data.total_questions || 0;
+    const correct = data.correct_count || 0;
+    const wrong = data.wrong_count || 0;
+    const skipped = data.unanswered_count || 0;
+    const pct = (n) => total > 0 ? Math.round((n / total) * 1000) / 10 : 0;
+    const negTotal = (data.review || [])
+      .filter((it) => it.marks_awarded < 0)
+      .reduce((acc, it) => acc + Math.abs(it.marks_awarded), 0);
+
+    host.innerHTML = `
+      <!-- Clean Screenshot-Ready Summary Card -->
+      <div class="card mb-4" style="padding:22px;">
+        <div class="flex justify-between items-center mb-4" style="flex-wrap:wrap;gap:12px;border-bottom:1px solid var(--border);padding-bottom:14px;">
+          <div>
+            <span class="badge badge-primary" style="margin-bottom:6px;">MCQ Performance Report</span>
+            <h2 style="margin:2px 0 4px;font-size:1.35rem;">${escapeHtml(data.exam_title)}</h2>
+            <div class="text-sm text-muted">Student: <strong>${escapeHtml(wsData.student_name)}</strong>${wsData.student_id_number ? ` (${escapeHtml(wsData.student_id_number)})` : ''} • ${escapeHtml(wsData.exam_subject)}</div>
+          </div>
+          <div style="text-align:right;">
+            <div style="font-size:2rem;font-weight:800;line-height:1.1;">${data.total_obtained_marks} <span style="font-size:1.1rem;font-weight:500;color:var(--text-muted);">/ ${data.total_max_marks}</span></div>
+            <div class="text-sm" style="margin-top:4px;"><strong>${data.percentage}%</strong> • Grade <span class="badge badge-success">${escapeHtml(data.grade)}</span></div>
+          </div>
+        </div>
+
+        <div style="display:flex;gap:28px;align-items:center;flex-wrap:wrap;">
+          <div style="display:flex;flex-direction:column;align-items:center;gap:10px;margin:0 auto;">
+            ${buildDonutSvg(correct, wrong, skipped)}
+            <div class="flex gap-3 text-sm" style="flex-wrap:wrap;justify-content:center;">
+              <span style="display:inline-flex;align-items:center;gap:5px;"><span style="width:10px;height:10px;border-radius:50%;background:#10b981;display:inline-block;"></span>Correct ${pct(correct)}%</span>
+              <span style="display:inline-flex;align-items:center;gap:5px;"><span style="width:10px;height:10px;border-radius:50%;background:#ef4444;display:inline-block;"></span>Wrong ${pct(wrong)}%</span>
+              <span style="display:inline-flex;align-items:center;gap:5px;"><span style="width:10px;height:10px;border-radius:50%;background:#64748b;display:inline-block;"></span>Skipped ${pct(skipped)}%</span>
+            </div>
+          </div>
+
+          <div style="flex:1;min-width:260px;">
+            <div class="mcq-kpi-grid mb-3">
+              <div class="mcq-kpi-tile" style="border-top:3px solid #10b981;">
+                <div class="mcq-kpi-label">Correct</div>
+                <div class="mcq-kpi-value" style="color:#10b981;">${correct}</div>
+                <div class="mcq-kpi-sub">${pct(correct)}% of ${total}</div>
+              </div>
+              <div class="mcq-kpi-tile" style="border-top:3px solid #ef4444;">
+                <div class="mcq-kpi-label">Wrong</div>
+                <div class="mcq-kpi-value" style="color:#ef4444;">${wrong}</div>
+                <div class="mcq-kpi-sub">${pct(wrong)}%${negTotal > 0 ? ` • −${Math.round(negTotal * 100) / 100} neg` : ''}</div>
+              </div>
+              <div class="mcq-kpi-tile" style="border-top:3px solid #64748b;">
+                <div class="mcq-kpi-label">Skipped</div>
+                <div class="mcq-kpi-value" style="color:#94a3b8;">${skipped}</div>
+                <div class="mcq-kpi-sub">${pct(skipped)}% unanswered</div>
+              </div>
+              <div class="mcq-kpi-tile" style="border-top:3px solid var(--primary);">
+                <div class="mcq-kpi-label">Attempted</div>
+                <div class="mcq-kpi-value">${correct + wrong}</div>
+                <div class="mcq-kpi-sub">${pct(correct + wrong)}% attempted</div>
+              </div>
+            </div>
+            <div style="height:10px;border-radius:999px;overflow:hidden;display:flex;background:rgba(148,163,184,0.2);">
+              <div style="width:${pct(correct)}%;background:#10b981;" title="Correct"></div>
+              <div style="width:${pct(wrong)}%;background:#ef4444;" title="Wrong"></div>
+              <div style="width:${pct(skipped)}%;background:#64748b;" title="Skipped"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Clean Question Breakdown -->
+      <div class="card">
+        <div class="flex justify-between items-center mb-3" style="flex-wrap:wrap;gap:10px;">
+          <h3 class="card-title" style="margin:0;">Answer Breakdown</h3>
+          <div class="flex gap-2" id="mcq-filter-bar" style="flex-wrap:wrap;">
+            <button type="button" class="mcq-filter-btn active" data-filter="all">All (${total})</button>
+            <button type="button" class="mcq-filter-btn" data-filter="correct">Correct (${correct})</button>
+            <button type="button" class="mcq-filter-btn" data-filter="wrong">Wrong (${wrong})</button>
+            <button type="button" class="mcq-filter-btn" data-filter="skipped">Skipped (${skipped})</button>
+          </div>
+        </div>
+        <div id="mcq-review-list"></div>
+      </div>
+    `;
+
+    host.querySelectorAll('.mcq-filter-btn').forEach((btn) => {
+      btn.onclick = () => {
+        host.querySelectorAll('.mcq-filter-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        activeMcqFilter = btn.dataset.filter;
+        renderMcqFilterList();
+      };
+    });
+
+    renderMcqFilterList();
+  } catch (err) {
+    host.innerHTML = `<div class="card"><div class="empty-state">${escapeHtml(err.message)}</div></div>`;
+  }
+}
+
 async function loadWorkspace(subId) {
   try {
     wsData = await api.get(`/submissions/${subId}/evaluation`);
@@ -37,6 +232,11 @@ async function loadWorkspace(subId) {
     document.getElementById('eval-student-meta').textContent =
       ` • ${wsData.student_name} (${wsData.student_id_number || 'Student'})`;
     document.getElementById('eval-status-badge').innerHTML = statusBadge(wsData.status);
+
+    if (wsData.exam_type === 'mcq') {
+      await renderMcqEvaluationView(subId);
+      return;
+    }
 
     // Load saved annotations into map
     pageObjects.clear();

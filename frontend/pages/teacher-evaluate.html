@@ -6,6 +6,19 @@
   <title>Digital Evaluation Workspace — ExamFlow</title>
   <link rel="stylesheet" href="/css/styles.css"/>
   <link rel="stylesheet" href="/css/evaluator.css"/>
+  <style>
+    @media print {
+      .sidebar, .topbar, #mcq-filter-bar, #print-report-btn, #whatsapp-share-btn { display: none !important; }
+      .main-area, .content { margin: 0 !important; padding: 8px !important; max-width: 100% !important; }
+    }
+    .mcq-kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 12px; }
+    .mcq-kpi-tile { padding: 14px 16px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-alt); }
+    .mcq-kpi-label { font-size: 0.78rem; color: var(--text-muted); margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.04em; }
+    .mcq-kpi-value { font-size: 1.45rem; font-weight: 800; line-height: 1.15; }
+    .mcq-kpi-sub { font-size: 0.8rem; color: var(--text-muted); margin-top: 2px; }
+    .mcq-filter-btn { padding: 6px 14px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-alt); color: inherit; cursor: pointer; font-size: 0.84rem; font-weight: 600; transition: 0.15s; }
+    .mcq-filter-btn.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+  </style>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css"/>
   <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
@@ -29,11 +42,15 @@
             <button class="btn btn-secondary btn-sm" id="save-ann-btn">💾 Save Annotations</button>
             <button class="btn btn-primary btn-sm" id="save-draft-btn">Save Draft</button>
             <button class="btn btn-success btn-sm" id="publish-result-btn">Publish Result</button>
+            <button class="btn btn-outline btn-sm" id="print-report-btn" style="display:none;" onclick="window.print()">🖨️ Print / Save PDF</button>
             <button class="btn btn-sm" id="whatsapp-share-btn" style="background:#16a34a;color:#fff;border:none;" title="Share result to student on WhatsApp">📲 WhatsApp Result</button>
           </div>
         </div>
 
-        <div class="eval-layout">
+        <!-- Professional MCQ Analytics & Answer Review (shown automatically for MCQ exams) -->
+        <section id="mcq-analytics-view" style="display:none;"></section>
+
+        <div class="eval-layout" id="written-eval-layout">
           <!-- Left: High-Res Answer Sheet Viewer & Non-Destructive Canvas -->
           <div class="eval-viewer-card" id="viewer-container">
             <div class="eval-toolbar">
@@ -145,6 +162,6 @@
 
   <script src="/js/api.js"></script>
   <script src="/js/ui.js"></script>
-  <script src="/js/teacher-evaluate.js?v=20261223"></script>
+  <script src="/js/teacher-evaluate.js?v=20261224"></script>
 </body>
 </html>

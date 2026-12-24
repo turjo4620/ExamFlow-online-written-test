@@ -93,6 +93,7 @@ def _build_workspace_out(sub: Submission) -> EvaluationWorkspaceOut:
         exam_id=exam.id,
         exam_title=exam.title,
         exam_subject=exam.subject,
+        exam_type=exam.exam_type or "written",
         exam_total_marks=exam.total_marks,
         student_id=sub.student_id,
         student_name=sub.student.full_name if sub.student else "Unknown",
