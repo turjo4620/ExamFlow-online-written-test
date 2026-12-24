@@ -57,6 +57,7 @@ class EvaluationWorkspaceOut(BaseModel):
     exam_id: int
     exam_title: str
     exam_subject: str
+    exam_type: str = "written"
     exam_total_marks: float
     student_id: int
     student_name: str
