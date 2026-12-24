@@ -433,7 +433,7 @@ async function uploadQuestionPaper() {
 async function previewQuestionPaper() {
   try {
     const url = await api.fetchProtectedObjectUrl(`/exams/${activeExamForPaper.id}/question-paper/file`);
-    window.open(url, '_blank');
+    window.open(url, '_blank', 'noopener,noreferrer');
   } catch (err) { showToast(err.message, 'error'); }
 }
 
@@ -553,7 +553,7 @@ async function uploadSolutionPaper() {
 async function previewSolutionPaper() {
   try {
     const url = await api.fetchProtectedObjectUrl(`/exams/${activeExamForPaper.id}/solution-paper/file`);
-    window.open(url, '_blank');
+    window.open(url, '_blank', 'noopener,noreferrer');
   } catch (err) { showToast(err.message, 'error'); }
 }
 

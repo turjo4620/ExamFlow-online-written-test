@@ -1,3 +1,4 @@
+import re
 from io import BytesIO
 from pathlib import Path
 from typing import Tuple
@@ -5,6 +6,7 @@ import uuid
 
 from fastapi import HTTPException, UploadFile, status
 from PIL import Image, ImageOps, UnidentifiedImageError
+from pypdf import PdfReader
 
 from app.core.config import settings
 
@@ -14,11 +16,49 @@ ALLOWED_QUESTION_PAPER_EXTENSIONS = {".pdf", ".jpg", ".jpeg", ".png"}
 ALLOWED_QUESTION_PAPER_MIMES = {"application/pdf", "image/jpeg", "image/png"}
 
 
+
+_DANGEROUS_PDF_TOKENS = (b"/JavaScript", b"/JS", b"/Launch")
+
+
+def _sanitize_original_filename(filename: str, fallback: str) -> str:
+    base_name = Path(filename or fallback).name
+    cleaned = re.sub(r"[\x00-\x1f\x7f]+", "", base_name).strip()
+    return (cleaned or fallback)[:180]
+
+
+def _validate_pdf_bytes(content: bytes) -> None:
+    if not content.startswith(b"%PDF"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid PDF file header.",
+        )
+    for token in _DANGEROUS_PDF_TOKENS:
+        if token in content:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="PDF files containing embedded JavaScript or executable actions are not permitted.",
+            )
+    try:
+        reader = PdfReader(BytesIO(content))
+        if len(reader.pages) == 0:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Uploaded PDF contains no pages.",
+            )
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Corrupted or unreadable PDF file.",
+        )
+
+
 def _safe_resolve_path(relative_subpath: str) -> Path:
     """Resolve a path inside UPLOAD_DIR and prevent path traversal."""
     base = settings.upload_path
     target = (base / relative_subpath).resolve()
-    if not str(target).startswith(str(base)):
+    if not target.is_relative_to(base):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid file path",
@@ -49,7 +89,7 @@ def delete_stored_file(stored_relative_path: str) -> None:
 
 async def save_question_paper_file(exam_id: int, file: UploadFile) -> dict:
     """Validate and save a PDF or image question paper with randomized filename."""
-    original_name = Path(file.filename or "question_paper").name
+    original_name = _sanitize_original_filename(file.filename or "", "question_paper.pdf")
     ext = Path(original_name).suffix.lower()
     if ext not in ALLOWED_QUESTION_PAPER_EXTENSIONS:
         raise HTTPException(
@@ -68,11 +108,7 @@ async def save_question_paper_file(exam_id: int, file: UploadFile) -> dict:
         )
 
     if ext == ".pdf":
-        if not content.startswith(b"%PDF"):
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Invalid PDF file header.",
-            )
+        _validate_pdf_bytes(content)
         content_type = "application/pdf"
         out_ext = ".pdf"
         out_bytes = content
@@ -146,7 +182,7 @@ def _process_and_validate_image(raw_bytes: bytes, ext: str) -> Tuple[bytes, str,
 
 async def save_answer_sheet_image(submission_id: int, file: UploadFile) -> dict:
     """Validate, optimize, and store a handwritten answer-sheet photograph."""
-    original_name = Path(file.filename or "answer_page.jpg").name
+    original_name = _sanitize_original_filename(file.filename or "", "answer_page.jpg")
     ext = Path(original_name).suffix.lower()
     if ext not in ALLOWED_IMAGE_EXTENSIONS:
         raise HTTPException(

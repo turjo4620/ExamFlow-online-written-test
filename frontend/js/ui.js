@@ -54,7 +54,8 @@ function escapeHtml(str) {
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 function formatDateTime(iso) {
@@ -232,7 +233,7 @@ async function loadNotificationsBell() {
         el.onclick = async () => {
           const id = el.dataset.id;
           await api.patch(`/notifications/${id}/read`, {});
-          if (el.dataset.link) window.location.href = el.dataset.link;
+          if (el.dataset.link && /^\/(?!\/)/.test(el.dataset.link)) window.location.href = el.dataset.link;
           else loadNotificationsBell();
         };
       });

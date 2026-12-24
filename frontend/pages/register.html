@@ -30,7 +30,7 @@
       <div class="form-row">
         <div class="form-group">
           <label class="form-label" for="email">Email Address *</label>
-          <input class="form-control" type="email" id="email" required placeholder="student@university.edu"/>
+          <input class="form-control" type="email" id="email" name="email" autocomplete="email" required placeholder="student@university.edu"/>
         </div>
         <div class="form-group">
           <label class="form-label" for="phone">Phone Number (optional)</label>
@@ -59,13 +59,13 @@
       </div>
       <div class="form-group">
         <label class="form-label" for="password">Password (min 8 characters) *</label>
-        <input class="form-control" type="password" id="password" required minlength="8"/>
+        <input class="form-control" type="password" id="password" name="password" autocomplete="new-password" required minlength="8"/>
       </div>
       <button type="submit" class="btn btn-primary" style="width:100%;padding:11px;">Create Student Account</button>
     </form>
 
     <div class="text-sm text-muted mt-4" style="text-align:center;">
-      Already have an account? <a href="/pages/login.html" style="font-weight:600;">Sign in</a>
+      Already have an account? <a href="/pages/login.html" style="font-weight:600;">Sign in</a><div style="margin-top:8px;">By creating an account, you agree to our <a href="/pages/privacy.html">Privacy &amp; Data Usage Policy</a>.</div>
     </div>
   </div>
 

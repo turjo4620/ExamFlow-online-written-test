@@ -1,3 +1,4 @@
+import os
 """
 Development seed script for ExamFlow.
 Creates:
@@ -96,6 +97,28 @@ def seed_database() -> None:
     Base.metadata.create_all(bind=engine)
     db = SessionLocal()
     try:
+        # Never seed hardcoded demo accounts in production unless explicitly requested.
+        allow_demo = os.getenv("ALLOW_DEMO_SEED", "").strip().lower() in {"1", "true", "yes"}
+        if settings.is_production and not allow_demo:
+            boot_email = os.getenv("BOOTSTRAP_ADMIN_EMAIL", "").strip().lower()
+            boot_pass = os.getenv("BOOTSTRAP_ADMIN_PASSWORD", "").strip()
+            boot_name = os.getenv("BOOTSTRAP_ADMIN_NAME", "ExamFlow Administrator").strip()
+            if boot_email and boot_pass and len(boot_pass) >= 12:
+                if not db.query(User).filter(User.email == boot_email).first():
+                    db.add(
+                        User(
+                            full_name=boot_name,
+                            email=boot_email,
+                            password_hash=hash_password(boot_pass),
+                            role=UserRole.SUPER_ADMIN,
+                            is_active=True,
+                        )
+                    )
+                    db.commit()
+                    print(f"Bootstrapped production administrator: {boot_email}")
+            print("Production environment detected: skipping hardcoded demo seed accounts.")
+            return
+
         if db.query(User).filter(User.email == "admin@examflow.demo").first():
             print("Demo data already seeded. Skipping.")
             return

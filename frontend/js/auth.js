@@ -73,10 +73,7 @@ document.addEventListener('DOMContentLoaded', () => {
           email: document.getElementById('reset-email').value.trim(),
         });
         showToast(res.message, 'success');
-        if (res.dev_reset_token) {
-          document.getElementById('reset-token').value = res.dev_reset_token;
-          showToast('Development reset token auto-filled below.', 'info');
-        }
+
       } catch (err) {
         showToast(err.message, 'error');
       }

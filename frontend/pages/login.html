@@ -19,11 +19,11 @@
     <form id="login-form">
       <div class="form-group">
         <label class="form-label" for="email">Email Address</label>
-        <input class="form-control" type="email" id="email" required placeholder="you@institution.edu"/>
+        <input class="form-control" type="email" id="email" name="email" autocomplete="email" required placeholder="you@institution.edu"/>
       </div>
       <div class="form-group">
         <label class="form-label" for="password">Password</label>
-        <input class="form-control" type="password" id="password" required placeholder="Enter your password"/>
+        <input class="form-control" type="password" id="password" name="password" autocomplete="current-password" required placeholder="Enter your password"/>
       </div>
       <div class="flex justify-between items-center mb-4">
         <a href="#" id="forgot-password-link" class="text-sm">Forgot password?</a>
@@ -33,7 +33,7 @@
     </form>
 
     <div class="text-sm text-muted mt-4" style="text-align:center;">
-      New student? <a href="/pages/register.html" style="font-weight:600;">Create a student account</a>
+      New student? <a href="/pages/register.html" style="font-weight:600;">Create a student account</a><div style="margin-top:8px;"><a href="/pages/privacy.html" class="text-muted">Privacy &amp; Data Usage Policy</a></div>
     </div>
   </div>
 
@@ -50,7 +50,7 @@
             <label class="form-label">1. Enter your account email</label>
             <input class="form-control" type="email" id="reset-email" required placeholder="account@institution.edu"/>
           </div>
-          <button class="btn btn-secondary btn-sm" type="submit">Generate Reset Token</button>
+          <button class="btn btn-secondary btn-sm" type="submit">Request Password Reset</button>
         </form>
         <form id="confirm-reset-form">
           <div class="form-group">

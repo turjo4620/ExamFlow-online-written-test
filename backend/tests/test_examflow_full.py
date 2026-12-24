@@ -382,10 +382,22 @@ def test_logout_revokes_token_and_password_reset_flow(test_env):
     assert client.post("/api/auth/logout", headers=auth_headers(token)).status_code == 200
     assert client.get("/api/auth/me", headers=auth_headers(token)).status_code == 401
 
-    # Forgot password -> reset password -> login with new password
+    # Forgot password -> verify token is NOT leaked in API response -> read token from DB -> reset password
     r_forgot = client.post("/api/auth/forgot-password", json={"email": "resetme@test.com"})
     assert r_forgot.status_code == 200
-    reset_token = r_forgot.json()["dev_reset_token"]
+    assert "dev_reset_token" not in r_forgot.json()
+    from app.main import app as fastapi_app
+    from app.database.session import get_db
+    from app.models.models import PasswordResetToken
+    db_gen = fastapi_app.dependency_overrides[get_db]()
+    db = next(db_gen)
+    try:
+        reset_token = db.query(PasswordResetToken).order_by(PasswordResetToken.id.desc()).first().token
+    finally:
+        try:
+            next(db_gen)
+        except StopIteration:
+            pass
 
     r_reset = client.post(
         "/api/auth/reset-password",

@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.core.config import settings
 from app.core.dependencies import get_current_user, get_current_user_and_jti
+from app.core.rate_limit import enforce_rate_limit
 from app.core.security import (
     create_access_token,
     generate_reset_token,
@@ -52,6 +53,7 @@ def register_student(
     db: Session = Depends(get_db),
 ):
     """Self-registration endpoint exclusively for Students."""
+    enforce_rate_limit(request, "auth_register", max_requests=10, window_seconds=900)
     email_norm = payload.email.strip().lower()
     if db.query(User).filter(User.email == email_norm).first():
         raise HTTPException(
@@ -110,6 +112,7 @@ def register_student(
 
 @router.post("/login", response_model=TokenResponse)
 def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)):
+    enforce_rate_limit(request, "auth_login", max_requests=15, window_seconds=300)
     email_norm = payload.email.strip().lower()
     user = (
         db.query(User)
@@ -228,8 +231,9 @@ def change_password(
 
 
 @router.post("/forgot-password")
-def forgot_password(payload: ForgotPasswordRequest, db: Session = Depends(get_db)):
-    """Initiate a password reset workflow. In development mode returns the reset token for testing."""
+def forgot_password(payload: ForgotPasswordRequest, request: Request, db: Session = Depends(get_db)):
+    """Initiate a password reset workflow. Never exposes reset tokens in production."""
+    enforce_rate_limit(request, "auth_forgot", max_requests=5, window_seconds=900)
     email_norm = payload.email.strip().lower()
     user = db.query(User).filter(User.email == email_norm, User.is_active.is_(True)).first()
     reset_token_str = None
@@ -250,13 +254,14 @@ def forgot_password(payload: ForgotPasswordRequest, db: Session = Depends(get_db
     response = {
         "message": "If an active account exists for that email, a password reset token has been generated."
     }
-    if settings.APP_ENV.lower() in {"development", "test"} and reset_token_str:
+    if settings.EXPOSE_DEV_RESET_TOKEN and not settings.is_production and reset_token_str:
         response["dev_reset_token"] = reset_token_str
     return response
 
 
 @router.post("/reset-password")
-def reset_password(payload: ResetPasswordRequest, db: Session = Depends(get_db)):
+def reset_password(payload: ResetPasswordRequest, request: Request, db: Session = Depends(get_db)):
+    enforce_rate_limit(request, "auth_reset", max_requests=10, window_seconds=900)
     record = (
         db.query(PasswordResetToken)
         .filter(PasswordResetToken.token == payload.token, PasswordResetToken.used.is_(False))

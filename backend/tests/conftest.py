@@ -77,7 +77,15 @@ def make_png_bytes(width: int = 400, height: int = 500, color=(240, 240, 245)) -
 
 
 def make_pdf_bytes() -> bytes:
-    return b"%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF\n"
+    from reportlab.lib.pagesizes import A4
+    from reportlab.pdfgen import canvas as pdf_canvas
+    from io import BytesIO
+    buf = BytesIO()
+    c = pdf_canvas.Canvas(buf, pagesize=A4)
+    c.drawString(72, 750, "1. Sample Test Exam Question [10]")
+    c.showPage()
+    c.save()
+    return buf.getvalue()
 
 
 def auth_headers(token: str) -> dict:

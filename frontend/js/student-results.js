@@ -65,7 +65,7 @@ async function loadResultDetail(resultId) {
       solBtn.onclick = async () => {
         try {
           const url = await api.fetchProtectedObjectUrl(`/exams/${currentDetail.exam_id}/solution-paper/file`);
-          window.open(url, '_blank');
+          window.open(url, '_blank', 'noopener,noreferrer');
         } catch (e) { showToast(e.message, 'error'); }
       };
     }

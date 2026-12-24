@@ -109,7 +109,7 @@ function renderPracticeHistory(attempts) {
 async function openSolPdf(examId) {
   try {
     const url = await api.fetchProtectedObjectUrl(`/exams/${examId}/solution-paper/file`);
-    window.open(url, '_blank');
+    window.open(url, '_blank', 'noopener,noreferrer');
   } catch (err) {
     showToast(err.message, 'error');
   }
@@ -328,7 +328,7 @@ function renderWrittenPractice(runner, exam) {
 async function openQP(examId) {
   try {
     const url = await api.fetchProtectedObjectUrl(`/exams/${examId}/question-paper/file`);
-    window.open(url, '_blank');
+    window.open(url, '_blank', 'noopener,noreferrer');
   } catch (err) {
     showToast(err.message, 'error');
   }

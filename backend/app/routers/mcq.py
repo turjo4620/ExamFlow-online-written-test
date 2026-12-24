@@ -7,6 +7,7 @@ from fastapi.responses import Response
 from openpyxl import Workbook, load_workbook
 from sqlalchemy.orm import Session, joinedload, selectinload
 
+from app.core.config import settings
 from app.core.dependencies import get_current_user, require_roles
 from app.database.session import get_db
 from app.models.models import (
@@ -232,7 +233,20 @@ async def import_mcq_questions(
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized.")
 
     raw_bytes = await file.read()
+    max_bytes = settings.MAX_MCQ_IMPORT_SIZE_MB * 1024 * 1024
+    if not raw_bytes:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Uploaded file is empty.")
+    if len(raw_bytes) > max_bytes:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail=f"MCQ import file exceeds {settings.MAX_MCQ_IMPORT_SIZE_MB}MB limit.",
+        )
     parsed = _parse_mcq_rows(file.filename or "", raw_bytes, exam.default_negative_marks)
+    if len(parsed) > 500:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="A single MCQ import cannot exceed 500 questions.",
+        )
 
     for existing in list(exam.mcq_questions):
         db.delete(existing)
